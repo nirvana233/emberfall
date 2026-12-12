@@ -12,7 +12,6 @@ import {
   EXIT_Y,
   foeNames,
   goldLabel,
-  icon,
   HEROES,
   heroArt,
   rankCode,
@@ -70,9 +69,10 @@ const button = (id: string, label: string, path: string) =>
   '">' +
   svg(path) +
   '</button>'
-const placeAt = (element: HTMLElement, x: number, y: number) => {
-  element.style.transform =
-    'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) translate(-50%,-100%)'
+const placeAt = (element: HTMLElement, x: number, y: number, aboveActions = false) => {
+  const bottom = Math.round(y) + 'px'
+  const anchor = aboveActions ? `min(${bottom}, var(--uiH) - var(--actions-height) - 18px)` : bottom
+  element.style.transform = `translate3d(${Math.round(x)}px,${anchor},0) translate(-50%,-100%)`
 }
 export class Hud {
   readonly root = $('hud')
@@ -135,6 +135,7 @@ export class Hud {
     })
   }
   resize(l: Layout) {
+    if (l.phone !== this.layout.phone) $('loot-feed').replaceChildren()
     this.layout = l
     this.lastRevision = -1
     this.lastFrame = -1
@@ -505,7 +506,9 @@ export class Hud {
       if (node.dataset.foe !== String(closest.id)) node.dataset.foe = String(closest.id)
       const count = node.querySelector('b')!
       if (count.textContent !== String(n)) count.textContent = String(n)
-      node.style.top = Math.round((closest.y - 154) * this.sy) + 'px'
+      const top = Math.round((closest.y - 154) * this.sy) + 'px'
+      node.style.top =
+        this.layout.phone && direction > 0 ? `min(${top}, 100% - var(--actions-height) - 40px)` : top
       node.classList.toggle('casting', closest.motion === 'windup' && !closest.frozen)
     }
   }
@@ -552,7 +555,7 @@ export class Hud {
     if (s.town) {
       ;([...$('town-links').children] as HTMLElement[]).forEach((child, i) => {
         const r = residents[i]
-        placeAt(child, this.X(r.x), this.sy * (r.y - (i === 0 ? 174 : 204)))
+        placeAt(child, this.X(r.x), this.sy * (r.y - (i === 0 ? 174 : 204)), this.layout.phone && i === 1)
       })
     }
     const exit = $('exit')
@@ -563,7 +566,7 @@ export class Hud {
       const x = s.town
         ? this.layout.w / this.layout.hudScale / 2
         : Math.min(this.layout.w / this.layout.hudScale - 149, gate)
-      placeAt(exit, x, (s.town ? 271 : off ? 431 : EXIT_Y - 252) * this.sy)
+      placeAt(exit, x, (s.town ? 271 : off ? 431 : EXIT_Y - 252) * this.sy, this.layout.phone && !s.town)
     }
   }
   private X(x: number) {
@@ -594,11 +597,27 @@ export class Hud {
     window.setTimeout(() => div.remove(), 1800)
   }
   private feed(text: string, asset: string) {
+    const feed = $('loot-feed')
     const el = document.createElement('div')
     el.innerHTML = art(asset) + '<span>' + text + '</span>'
-    $('loot-feed').prepend(el)
-    if ($('loot-feed').children.length > 4) $('loot-feed').lastElementChild?.remove()
+    feed.prepend(el)
+    if (feed.children.length > (this.layout.phone ? 2 : 4)) feed.lastElementChild?.remove()
     window.setTimeout(() => el.remove(), 3000)
+    return el
+  }
+  private feedReward(gold: number, xp: number) {
+    // Only the visible row carries totals. Replacing it also restarts its fade and expiry.
+    const previous = this.layout.phone && $('loot-feed').querySelector<HTMLElement>('[data-gold]')
+    if (previous) {
+      gold += Number(previous.dataset.gold)
+      xp += Number(previous.dataset.xp)
+      previous.remove()
+    }
+    const row = this.feed('+' + gold + ' 金币　+' + xp + ' 经验', 'gold')
+    if (this.layout.phone) {
+      row.dataset.gold = String(gold)
+      row.dataset.xp = String(xp)
+    }
   }
   banner(title: string, info: string, time = 1630) {
     const node = $('banner')
@@ -726,7 +745,7 @@ export class Hud {
         e.combo,
       )
     } else if (e.type === 'reward') {
-      this.feed('+' + e.gold + ' 金币　+' + e.xp + ' 经验', 'gold')
+      this.feedReward(e.gold, e.xp)
       if (e.gear) {
         this.feed(gearName(e.gear, s.style), gearIcon(e.gear, s.style))
         this.newGear = this.newGear || gearScore(e.gear) > gearScore(s.profile.active(e.gear.slot))

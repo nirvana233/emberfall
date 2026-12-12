@@ -2,7 +2,7 @@ import { sound } from './audio'
 import { Arena, boot } from './game/scene'
 import { Hud, type Command } from './ui/hud'
 import { Controls, type Point } from './game/input'
-import { applyLayout, measure } from './game/layout'
+import { applyLayout, measure, observePhoneViewport } from './game/layout'
 import { Session, type GameEvent } from './game/session'
 import { Profile, SAVE } from './progression/profile'
 import { Panels } from './ui/panels'
@@ -38,23 +38,44 @@ const arena = new Arena(
     if (!profile.persistent) hud.toast('浏览器未开启存储，当前进度仅本次有效', 'warn')
     if (session.phase === 'won') panels.open('victory')
     sound.music(session.place.music)
+    if (document.fullscreenEnabled && !document.fullscreenElement)
+      window.addEventListener('touchend', onPlayTouchEnd, { passive: true })
   },
 )
 boot(arena, layout)
 
 function resize() {
-  layout = measure(profile.settings.touch)
+  const next = measure(profile.settings.touch)
+  if (next.rotated !== layout.rotated || next.phone !== layout.phone) controls.reset()
+  layout = next
   applyLayout(layout)
   hud.resize(layout)
   panels.resize(layout)
   arena.resize(layout)
 }
-async function fullscreen() {
+// Wait until the last finger lifts so a resize cannot interrupt a held joystick.
+function onPlayTouchEnd(e: TouchEvent) {
+  if (
+    !layout.phone ||
+    !e.isTrusted ||
+    e.touches.length ||
+    controls.loading ||
+    controls.blocked ||
+    session.finished
+  )
+    return
+  if (!(e.target instanceof Element) || !e.target.closest('#world, [data-stick], [data-hold]')) return
+  void fullscreen(true)
+}
+async function fullscreen(automatic = false) {
+  // A manual toggle or a rejected request must also end the automatic attempt.
+  window.removeEventListener('touchend', onPlayTouchEnd)
+  if (automatic && document.fullscreenElement) return
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
     else await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
   } catch {
-    hud.toast('当前浏览器无法切换全屏', 'warn')
+    if (!automatic) hud.toast('当前浏览器无法切换全屏', 'warn')
   }
 }
 function command(key: Command) {
@@ -189,7 +210,9 @@ function dispatch(e: GameEvent) {
   arena.event(e)
 }
 window.addEventListener('resize', resize)
+observePhoneViewport(() => layout, resize)
 document.addEventListener('fullscreenchange', () => {
+  window.removeEventListener('touchend', onPlayTouchEnd)
   resize()
   hud.soundIcon()
 })

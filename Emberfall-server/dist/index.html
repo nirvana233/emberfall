@@ -10,16 +10,31 @@
     <link rel="preload" href="./fonts/brush.woff2" as="font" type="font/woff2" crossorigin>
     <style>
       html,body {background:#101621;margin:0;width:100%;height:100%;overflow:hidden}
+      /* Rotate the whole game, including the first paint and later loading screens. */
+      @media (pointer: coarse) and (max-width: 719px) and (orientation: portrait) {
+        body {
+          --game-turn: 90deg;
+          --game-vw: 1vh;
+          --safe-left: env(safe-area-inset-top);
+          --safe-right: env(safe-area-inset-bottom);
+          --safe-bottom: env(safe-area-inset-left);
+          width: 100vh;
+          width: 100dvh;
+          height: 100vw;
+          transform-origin: top left;
+          transform: rotate(var(--game-turn)) translateY(-100%);
+        }
+      }
       #loading { position:fixed; inset:0; display:grid; z-index:100; place-content:center; text-align:center; background:radial-gradient(ellipse at 50% 38%,#243548,#101620 74%); color:#ffdfa0;transition:opacity .28s;pointer-events:none }
-      #loading h1 { margin:0 0 20px; font:300 clamp(42px,8vw,112px)/1 Brush,serif; text-shadow:0 3px 8px #170a00;letter-spacing:6px }
+      #loading h1 { margin:0 0 20px; font:300 clamp(42px,calc(8 * var(--game-vw, 1vw)),112px)/1 Brush,serif; text-shadow:0 3px 8px #170a00;letter-spacing:6px }
       #loading span { font:500 16px/1.2 serif; letter-spacing:8px; margin-bottom:38px; }
-      #loading div {width:min(50vw,370px);height:3px; background:#080f17; outline:1px solid #956847; padding:2px}
+      #loading div {box-sizing:content-box;width:min(calc(50 * var(--game-vw, 1vw)),370px);height:3px; background:#080f17; outline:1px solid #956847; padding:2px}
       #loading i {width:8%; height:100%; background:#ffce70;box-shadow:0 0 9px #e98a2c;display:block; transition:width .15s}
       #loading.finished {opacity:0}
     </style>
-    <script type="module" crossorigin src="./assets/index-H0bJPqyF.js"></script>
+    <script type="module" crossorigin src="./assets/index-BfrlmlKB.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/phaser-DXXWZowi.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DO_fQ4US.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-BvwKLcXh.css">
   </head>
   <body>
     <main id="app" aria-label="烬刃 · 苍穹遗迹">

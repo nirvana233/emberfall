@@ -42,16 +42,67 @@ const loaded = async () => {
 }
 const tap = (sel) => p.locator(sel).first().tap()
 const act = (code) => tap('[data-do="' + code + '"]')
+async function checkFullscreen() {
+  const isFullscreen = () => p.evaluate(() => !!document.fullscreenElement)
+  await tap('#pause-toggle')
+  await act('close')
+  assert.equal(await isFullscreen(), false, 'Menus must not trigger fullscreen')
+  await tap('.stick')
+  await p.waitForFunction(() => document.fullscreenElement === document.documentElement)
+  await tap('#fullscreen-toggle')
+  await p.waitForFunction(() => !document.fullscreenElement)
+  await tap('.stick')
+  await wait(200)
+  assert.equal(await isFullscreen(), false, 'Leaving fullscreen must disable automatic re-entry')
+}
+async function checkToolbarResize() {
+  // Model a browser toolbar changing the visible area without dispatching a window resize.
+  const bar = await p.addStyleTag({ content: '#app.phone { height: calc(100dvh - 48px) }' })
+  const fit = (height) =>
+    p.waitForFunction((h) => document.querySelector('#world canvas').clientHeight === h, height)
+  await fit(342)
+  const attack = await p.locator('#key-attack').boundingBox()
+  assert.equal(attack.width, attack.height)
+  assert.ok(attack.y + attack.height <= 342)
+  await bar.evaluate((el) => el.remove())
+  await fit(390)
+}
 const point = async (sel, id) => {
   const box = await p.locator(sel).first().boundingBox()
   assert.ok(box, sel + ' is visible')
   const { width, height, x, y } = box
   return { x: Math.round(x + width / 2), y: Math.round(y + height / 2), id }
 }
-const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
-async function checkHud(width, height) {
+async function send(type, ...touchPoints) {
+  await touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+  // Browsers can coalesce pointer moves until the next rendered frame.
+  if (type === 'touchMove') await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+}
+async function checkHud(width, height, rotated = false) {
   await p.setViewportSize({ width, height })
   await wait(160)
+  assert.deepEqual(
+    await p.locator('#app').evaluate((el) => [el.clientWidth, el.clientHeight]),
+    rotated ? [height, width] : [width, height],
+  )
+  const phone = Math.min(width, height) < 600
+  assert.equal(await p.locator('#app.phone').count(), Number(phone))
+  if (phone) {
+    const skills = await p.locator('.skill-row .slot').evaluateAll(
+      (buttons, rotated) =>
+        buttons.map((button) => {
+          const b = button.getBoundingClientRect()
+          return rotated ? [b.top / innerHeight, b.left] : [b.left / innerWidth, b.top]
+        }),
+      rotated,
+    )
+    assert.equal(skills.length, 6)
+    assert.ok(
+      skills.every(([x]) => x > 0.6),
+      'All skills should be within right-thumb reach',
+    )
+    assert.ok(new Set(skills.map(([, y]) => y)).size > 2, 'Skills should form an arc')
+  }
   const blocked = await p.evaluate(() => {
     const selectors = ['.status', '.area', '.stick', '#pause-toggle', '.basic', '.skill.slot', '.shortcut']
     return [...document.querySelectorAll(selectors.join(','))].flatMap((el) => {
@@ -73,23 +124,63 @@ async function checkHud(width, height) {
   await snap(width + 'x' + height)
   assert.deepEqual(blocked, [], 'Unreachable controls on ' + width + 'x' + height + ': ' + blocked.join(', '))
 }
+async function checkStick(rotated) {
+  const stick = await point('.stick', 1)
+  const attack = await point('#key-attack', 2)
+  const right = rotated ? { ...stick, y: stick.y + 27 } : { ...stick, x: stick.x + 27 }
+  const down = rotated ? { ...stick, x: stick.x - 27 } : { ...stick, y: stick.y + 27 }
+  const axis = (name) => p.locator('.stick').evaluate((el, key) => el.style.getPropertyValue(key), name)
+  await send('touchStart', stick)
+  await send('touchMove', down)
+  assert.ok(parseFloat(await axis('--sy')) > 5)
+  await send('touchMove', right)
+  await send('touchStart', right, attack)
+  await p.waitForSelector('#key-attack.pressed')
+  assert.ok(parseFloat(await axis('--sx')) > 5)
+  assert.equal(parseFloat(await axis('--sy')), 0)
+  assert.deepEqual(await point('.stick', 1), stick, 'Small drags keep the base in place')
+  const horizontal = rotated ? 'y' : 'x'
+  const swipe = (distance) => ({ ...stick, [horizontal]: stick[horizontal] + distance })
+  await send('touchMove', swipe(135), attack)
+  const shift = (await point('.stick', 1))[horizontal] - stick[horizontal]
+  assert.ok(shift > 0 && shift < 70, 'Base should follow within the left control area')
+  assert.ok(await p.locator('#key-attack.pressed').count())
+  await snap(rotated ? 'rotated-multitouch' : 'multitouch')
+  await send('touchMove', swipe(55), attack)
+  assert.ok(parseFloat(await axis('--sx')) < 0, 'Reverse without returning to the original center')
+  await send('touchEnd')
+  await p.waitForSelector('#key-attack.pressed', { state: 'hidden' })
+  assert.equal(await axis('--sx'), '')
+  assert.deepEqual(await point('.stick', 1), stick)
+  await send('touchStart', swipe(70))
+  assert.ok(parseFloat(await axis('--sx')) > 0, 'A touch just outside the base should engage the stick')
+  await send('touchCancel')
+  assert.equal(await axis('--sx'), '')
+  assert.deepEqual(await point('.stick', 1), stick)
+}
 try {
-  await p.goto(base)
+  await p.goto(base, { waitUntil: 'domcontentloaded' })
+  assert.equal(await p.locator('#loading i').evaluate((el) => el.clientHeight), 3)
   await loaded()
+  await checkFullscreen()
   for (const size of [
-    [320, 568],
+    [390, 844, true],
+    [320, 568, true],
     [844, 390],
     [667, 375],
     [1024, 768],
     [768, 1024],
-    [390, 844],
-  ])
+  ]) {
     await checkHud(...size)
+    if (size[0] === 844) await checkToolbarResize()
+  }
+  // The tablet's portrait viewport still has off-screen foes. Phones show all three.
   await tap('#edge-right')
   await p.waitForSelector('#edge-right', { state: 'hidden' })
   await p.waitForSelector('#numbers span')
   await snap('pursuit')
   await tap('#pause-toggle')
+  await p.setViewportSize({ width: 390, height: 844 })
   await act('tab:map')
   await snap('map')
   await act('tab:tower')
@@ -109,25 +200,20 @@ try {
   await tap('#pause-toggle')
   await act('town')
   await loaded()
+  // Tap the smith on the rotated canvas, below the floating label in game coordinates.
+  const smith = await point('.npc-tag[data-action="forge"]', 1)
+  await p.touchscreen.tap(smith.x - 50, smith.y)
+  await p.waitForSelector('.panel-forge')
+  await act('close')
   await tap('.status')
   await act('select-hero:thunder')
   await loaded()
   assert.equal(await p.locator('.identity b').innerText(), '曜鸣')
+  await checkStick(true)
   await p.setViewportSize({ width: 844, height: 390 })
   await wait(300)
-  const joystick = await point('.stick', 1)
-  const attack = await point('#key-attack', 2)
+  await checkStick(false)
   const skill = await point('#key-wave', 3)
-  const pushed = { ...joystick, x: joystick.x + 27 }
-  await send('touchStart', joystick)
-  await send('touchMove', pushed)
-  await send('touchStart', pushed, attack)
-  await p.waitForSelector('#key-attack.pressed')
-  assert.ok(await p.locator('.stick').evaluate((el) => parseFloat(el.style.getPropertyValue('--sx')) > 5))
-  await snap('multitouch')
-  await send('touchEnd')
-  await p.waitForSelector('#key-attack.pressed', { state: 'hidden' })
-  assert.equal(await p.locator('.stick').evaluate((el) => el.style.getPropertyValue('--sx')), '')
   await wait(630)
   await send('touchStart', skill)
   await send('touchEnd')
@@ -142,9 +228,33 @@ try {
   await act('close')
   await act('close')
   assert.equal(await p.locator('#location').innerText(), '白曜城')
+  await p.setViewportSize({ width: 844, height: 390 })
+  await tap('#exit')
+  await loaded()
+  // Clear the opening wave. Equipment and the running total must leave both thumbs free.
+  await p.keyboard.down('x')
+  const skills = ['rush', 'spin', 'wave', 'rise', 'slam', 'ultimate']
+  for (let i = 0; i < 36 && !(await p.locator('#exit').isVisible()); i++) {
+    await tap('#key-' + skills[i % skills.length])
+    await wait(240)
+  }
+  await p.keyboard.up('x')
+  await p.waitForSelector('#exit')
+  const loot = p.locator('#loot-feed')
+  assert.equal(await loot.locator('div').count(), 2)
+  assert.equal(await loot.getByText(/金币.*经验/).count(), 1)
+  const feed = await loot.boundingBox()
+  const potions = await p.locator('.potions').boundingBox()
+  const actions = await p.locator('.skill-row').boundingBox()
+  assert.ok(feed.x > potions.x + potions.width && feed.x + feed.width < actions.x)
+  assert.equal(await loot.evaluate((el) => getComputedStyle(el).pointerEvents), 'none')
+  await snap('loot')
+  await tap('#exit')
+  await loaded()
+  assert.equal(await loot.locator('div').count(), 0)
   assert.deepEqual(errors, [])
   console.log(
-    'Six mobile layouts, edge targeting, tower, town, hero change, simultaneous contacts, skill and rotation passed.',
+    'Loading bar, fullscreen, six layouts, fan skills, following stick, multitouch, rotation, tower, town and loot passed.',
   )
 } catch (e) {
   console.error(errors)

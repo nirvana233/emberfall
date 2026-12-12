@@ -1,8 +1,10 @@
 import type { Button } from '../combat'
+import { isRotated } from './layout'
 
 type PadAction = Button | 'hp' | 'mp' | 'pause'
 type Direction = 'up' | 'down' | 'left' | 'right'
 type MenuAction = Direction | 'confirm' | 'back'
+const clockwise: Record<Direction, Direction> = { up: 'right', right: 'down', down: 'left', left: 'up' }
 
 // W3C standard mapping, independent of the user's keyboard scheme.
 const buttons: Record<PadAction, number> = {
@@ -351,7 +353,7 @@ export class GamepadMenu {
       const next = neighbor(
         items.map((el) => el.getBoundingClientRect()),
         items.indexOf(current),
-        action,
+        isRotated() ? clockwise[action] : action,
       )
       this.focus(items[next], items, page)
     }

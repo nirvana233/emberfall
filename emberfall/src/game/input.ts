@@ -4,6 +4,7 @@ import type { Session } from './session'
 import type { Settings } from '../progression/profile'
 import { clamp } from '../util/math'
 import { GamepadMenu, Gamepads, padLabels } from './gamepad'
+import { relativePoint } from './layout'
 
 export type Bind =
   | Button
@@ -158,6 +159,31 @@ export const quickCommands: Bind[] = [
 ]
 export type Point = { x: number; y: number }
 
+// Keep the touch origin independent of the rendered base. A long swipe can then
+// reverse without dragging all the way back to the starting point.
+function phoneStick(element: HTMLElement, box: DOMRect) {
+  const size = element.offsetWidth
+  const { left, bottom } = getComputedStyle(element)
+  // Stop before the potion buttons in the adjacent HUD region.
+  const maxRight = Math.max(0, 334 - parseFloat(left) - size)
+  let cx = 0.5,
+    cy = 0.5
+  return (e: PointerEvent) => {
+    const p = relativePoint(box, e.clientX, e.clientY)
+    const dx = p.x - cx,
+      dy = p.y - cy
+    const distance = Math.hypot(dx, dy)
+    if (distance > 0.5) {
+      cx += dx * (1 - 0.5 / distance)
+      cy += dy * (1 - 0.5 / distance)
+      const x = clamp((cx - 0.5) * size, -size / 2, maxRight)
+      const y = clamp((cy - 0.5) * size, -size / 2, size / 2)
+      element.style.translate = `max(${x}px, var(--hud-left) - ${left}) min(${y}px, ${bottom} - var(--hud-bottom))`
+    }
+    return { x: p.x - cx, y: p.y - cy }
+  }
+}
+
 export class Controls {
   blocked = false
   private busy = false
@@ -175,7 +201,7 @@ export class Controls {
   private pointers = new Map<number, Bind>()
   private pending = new Set<Bind>()
   private target?: Point & { id?: number; deadline: number }
-  private joystick?: { id: number; element: HTMLElement }
+  private joystick?: { id: number; element: HTMLElement; follow?: (e: PointerEvent) => Point }
   private axis = { x: 0, y: 0 }
   private pointerTarget = -1
   private chase = false
@@ -339,20 +365,15 @@ export class Controls {
       e.preventDefault()
       return
     }
-    const joy = e.target.closest<HTMLElement>('[data-stick]')
-    if (joy && !this.joystick) {
-      this.target = undefined
-      this.joystick = { id: e.pointerId, element: joy }
-      joy.setPointerCapture(e.pointerId)
-      this.drag(e)
+    const world = e.target.closest('#world')
+    if (!this.joystick && this.startStick(e, e.target, !!world)) {
       e.preventDefault()
       return
     }
-    if (!e.target.closest('#world')) return
+    if (!world) return
     e.preventDefault()
     const pt = this.toWorld(e.clientX, e.clientY)
-    const c = this.session.combat,
-      h = this.session.player
+    const c = this.session.combat
     const closest = c.foes
       .filter((f) => {
         const size = f.kind === 'boss' ? 275 : f.kind === 'brute' ? 205 : 163
@@ -391,20 +412,51 @@ export class Controls {
       this.chase = false
     }
   }
+  private startStick(e: PointerEvent, target: Element, world: boolean) {
+    const phone = e.pointerType === 'touch' && target.closest('#app.phone')
+    const element =
+      target.closest<HTMLElement>('[data-stick]') ||
+      (phone && world && phone.querySelector<HTMLElement>('[data-stick]'))
+    if (!element) return false
+    let follow
+    if (phone) {
+      const box = element.getBoundingClientRect()
+      const pt = relativePoint(box, e.clientX, e.clientY)
+      // Extend only onto nearby canvas pixels, never other HUD controls.
+      if (world && Math.hypot(pt.x - 0.5, pt.y - 0.5) > 0.75) return false
+      follow = phoneStick(element, box)
+    }
+    this.target = undefined
+    this.joystick = { id: e.pointerId, element, follow }
+    element.setPointerCapture(e.pointerId)
+    this.drag(e)
+    return true
+  }
   private drag = (e: PointerEvent) => {
     if (!this.joystick || e.pointerId !== this.joystick.id) return
-    const elem = this.joystick.element,
-      b = elem.getBoundingClientRect()
-    const x = (e.clientX - b.x - b.width * 0.5) / (b.width * 0.35)
-    const y = (e.clientY - b.y - b.height * 0.5) / (b.height * 0.35)
+    const { element: elem, follow } = this.joystick
+    let offset: Point,
+      sx = 29,
+      sy = 29
+    if (follow) offset = follow(e)
+    else {
+      const b = elem.getBoundingClientRect()
+      const pt = relativePoint(b, e.clientX, e.clientY)
+      offset = { x: pt.x - 0.5, y: pt.y - 0.5 }
+      sx *= b.width / elem.offsetWidth
+      sy *= b.height / elem.offsetHeight
+    }
+    const x = offset.x / 0.35
+    const y = offset.y / 0.35
     const n = Math.max(1, Math.hypot(x, y))
     this.axis.x = Math.abs(x) < 0.16 ? 0 : x / n
     this.axis.y = Math.abs(y) < 0.16 ? 0 : y / n
-    elem.style.setProperty('--sx', ((this.axis.x * 0.29 * b.width) / elem.offsetWidth) * 100 + '%')
-    elem.style.setProperty('--sy', ((this.axis.y * 0.29 * b.height) / elem.offsetHeight) * 100 + '%')
+    elem.style.setProperty('--sx', this.axis.x * sx + '%')
+    elem.style.setProperty('--sy', this.axis.y * sy + '%')
   }
   private stopStick() {
     this.axis = { x: 0, y: 0 }
+    if (this.joystick?.follow) this.joystick.element.style.removeProperty('translate')
     this.joystick?.element.style.removeProperty('--sx')
     this.joystick?.element.style.removeProperty('--sy')
     this.joystick = undefined

@@ -5,7 +5,7 @@ import { Scenery } from '../art/environment'
 import { Effects } from '../art/effects'
 import { atmosphereTextures } from '../art/textures'
 import type { Controls } from './input'
-import type { Layout } from './layout'
+import { relativePoint, type Layout } from './layout'
 import type { GameEvent, Session } from './session'
 import { STAGE_H, WIDTH } from './content'
 import { blend, clamp } from '../util/math'
@@ -61,11 +61,15 @@ export class Arena extends Phaser.Scene {
     this.effects = new Effects(this, this.session, this.actors)
     this.ready = true
     this.resize(this.layout)
+    // A tap can open a dialog on pointerdown. Don't click its backdrop on release.
+    this.game.canvas.addEventListener('touchend', (e) => {
+      if (this.controls.blocked && e.cancelable) e.preventDefault()
+    })
     this.controls.toWorld = (x, y) => {
-      const b = this.game.canvas.getBoundingClientRect()
+      const pt = relativePoint(this.game.canvas.getBoundingClientRect(), x, y)
       return {
-        x: ((x - b.left) / b.width) * this.scale.width + this.scroll,
-        y: ((y - b.top) / b.height) * STAGE_H,
+        x: pt.x * this.scale.width + this.scroll,
+        y: pt.y * STAGE_H,
       }
     }
     this.resetCamera()

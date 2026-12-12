@@ -1,0 +1,50 @@
+name: Verify and attach v1.0.0 downloads
+on:
+  push:
+    branches: ['release/v1.0.0']
+permissions:
+  contents: write
+jobs:
+  attach:
+    if: github.repository == 'nirvana233/emberfall'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Read the release manifest and packaging script
+        run: |
+          git init -q
+          git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Retrieve the public delivery files and check their hashes
+        run: |
+          set -euo pipefail
+          mkdir assets
+          cd assets
+          grep -vE '  Emberfall-(artwork|video-projects)\.zip$' ../checksums.txt > ../originals.txt
+          cut -c67- ../originals.txt | xargs -P4 -n1 sh -ec '
+            echo "Downloading $1"
+            curl -fsS --retry 3 --retry-all-errors --max-time 300 -o "$1" "https://emberfall-downloads-7t3.nirvana23333.chatgpt.site/files/$1"
+          ' _
+          sha256sum -c ../originals.txt
+      - name: Package the artwork and editing projects
+        run: |
+          python3 packages.py assets
+          cp checksums.txt assets/SHA256SUMS-GitHub.txt
+          cd assets
+          sha256sum -c SHA256SUMS-GitHub.txt
+      - name: Attach the checked files to the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/479488828" > release.json
+          jq -e '.draft and .tag_name=="v1.0.0" and .target_commitish=="1b877b1049be9303b94f33e1fbaea87349bb5966"' release.json
+          pending=()
+          for file in assets/*; do
+            if ! jq -e --arg name "${file##*/}" '.assets[] | select(.name==$name and .state=="uploaded")' release.json >/dev/null; then
+              pending+=("$file")
+            fi
+          done
+          if (( ${#pending[@]} )); then
+            gh release upload v1.0.0 -R "$GITHUB_REPOSITORY" "${pending[@]}"
+          fi

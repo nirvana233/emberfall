@@ -1,0 +1,1840 @@
+diff --git a/README.md b/README.md
+index b19189d..ab96634 100644
+--- a/README.md
++++ b/README.md
+@@ -145,6 +145,8 @@ HTTPS 部署时代理应向同一实例转发网页和 WebSocket 升级请求，
+ 
+ 网页使用 TypeScript、Phaser 3 和 Vite，优先 WebGL，支持 Canvas 渲染。人物、敌人和场景均为本项目原创，采用 AI 辅助绘制原稿、分帧、图集打包与代码驱动的动画。技能判定与镜头播放分开，渲染帧率变化时按固定步长推进战斗。
+ 
++四位角色的跑步动画位于 `src/art/run/`。每个职业的绑定文件指定现有图集中的身体部件和关节位置。`gait.ts` 根据每个战斗步的实际位移计算步频与落脚点，`kinematics.ts` 计算腿部、躯干和衣摆的姿势。步态只影响显示、脚步声和扬尘。修改绑定后，可用 `npx tsx --test tests/running.test.ts` 检查脚底定位、转向、顶墙、停顿和联机追帧。
++
+ ## 测试
+ 
+ ```sh
+diff --git a/src/art/actors.ts b/src/art/actors.ts
+index 8e44a3b..20b1eae 100644
+--- a/src/art/actors.ts
++++ b/src/art/actors.ts
+@@ -9,6 +9,7 @@ import { thunderPose } from './thunder'
+ import { astralPose } from './astral'
+ import { foePose } from './foes'
+ import { tidePose } from './tide'
++import { Runner } from './run/runner'
+ 
+ type Image = Phaser.GameObjects.Image
+ type Actor = {
+@@ -17,6 +18,7 @@ type Actor = {
+   flash: Image
+   aura?: Image
+   ice?: Image
++  runner?: Runner
+   hit: number
+   hitColor: number
+   shock: number
+@@ -169,7 +171,12 @@ export class Actors {
+   getShot(id: number) {
+     return this.shots.get(id)
+   }
++  step(h: Hero, tick: number) {
++    return this.actors.get(h.id)?.runner?.gait.advance(h, tick, this.bodyRatio)
++  }
+   glove(h: Hero) {
++    const hand = this.actors.get(h.id)?.runner?.hand
++    if (hand && (h.motion === 'run' || h.motion === 'idle')) return hand
+     const frame = this.get(h.id)?.frame.name ?? 'idle0'
+     const [x, y] = gloves[frame] ?? gloves.idle0
+     const aspect = this.bodyRatio
+@@ -204,9 +211,10 @@ export class Actors {
+     a.flash.destroy()
+     a.aura?.destroy()
+     a.ice?.destroy()
++    a.runner?.destroy()
+   }
+-  private add(id: number, key: string, frame: string): Actor {
+-    const actor = {
++  private add(a: Hero | Foe, key: string, frame: string): Actor {
++    const actor: Actor = {
+       shade: this.scene.add.image(0, 0, 'shade').setDepth(-40),
+       sprite: this.scene.add.image(0, 0, key, frame),
+       flash: this.scene.add.image(0, 0, key, frame).setBlendMode(ADD),
+@@ -214,21 +222,26 @@ export class Actors {
+       hitColor: 0xffffff,
+       shock: 0,
+     }
+-    this.actors.set(id, actor)
++    if (a.kind === 'hero') actor.runner = new Runner(this.scene, a, this.session.combat.tick)
++    this.actors.set(a.id, actor)
+     return actor
+   }
+   private body(a: Hero | Foe, t: number, delta: number) {
+     const hero = a.kind === 'hero',
+       sea = this.session.realm === 'sea'
+-    const idle = a.motion === 'idle' && this.session.phase === 'ready'
++    // A held direction can still be clamped by a wall. The rig only shows
++    // while there is travel or a short settling motion; otherwise use guard.
++    const running = hero && a.motion === 'run'
++    const idle = running || (a.motion === 'idle' && this.session.phase === 'ready')
+     const progress = idle ? (t % HERO_MOTIONS.idle) / (HERO_MOTIONS.idle - 1) : a.progress
+     const pose = hero
+-      ? HERO_POSE[a.style](a.motion, progress, t)
++      ? HERO_POSE[a.style](running ? 'idle' : a.motion, progress, t)
+       : sea
+         ? tidePose(a.kind, a.motion, a.progress, t + a.id * 19, a.attack, a.empowered)
+         : foePose(a.kind, a.motion, a.progress, t + a.id * 19, a.attack)
+-    const actor = this.actors.get(a.id) ?? this.add(a.id, pose.key, pose.frame)
+-    const { sprite, shade, flash } = actor
++    const actor = this.actors.get(a.id) ?? this.add(a, pose.key, pose.frame)
++    const { sprite, shade, flash, runner } = actor
++    const moving = hero && runner && runner.gait.weight > 0 && (running || a.motion === 'idle')
+     // A discharge jolts the drawing only. Feet, shadows and collision stay in place.
+     const jolt =
+       actor.shock && this.session.profile.settings.shake && !hero && !a.frozen
+@@ -256,7 +269,7 @@ export class Actors {
+         .setPosition(x + jolt, y)
+     }
+     facing(sprite)
+-    sprite.setDepth(depth).setAlpha(alpha)
++    sprite.setDepth(depth).setAlpha(alpha).setVisible(!moving)
+     shade
+       .setPosition(x, a.y - 1)
+       .setDisplaySize(SHADOW[a.kind] * (1 - 0.3 * airborne), hero ? 32 : a.kind === 'boss' ? 49 : 27)
+@@ -278,7 +291,8 @@ export class Actors {
+     }
+ 
+     if (hero && a.style === 'astral') {
+-      if (a.motion === 'idle' && a.hp > 0) {
++      const fade = moving ? 1 - runner.gait.weight : 1
++      if ((a.motion === 'idle' || running) && fade > 0 && a.hp > 0) {
+         const weapon = this.session.profile.active('weapon')
+         const tier = this.session.trial || this.session.duel ? 2 : weapon.tier
+         const plus = this.session.trial || this.session.duel ? 0 : weapon.plus
+@@ -289,7 +303,11 @@ export class Actors {
+         focus
+           .setVisible(true)
+           .setDepth(depth + 0.02)
+-          .setPosition(x + a.dir * 32 * this.bodyRatio, y - (173 - bob) / this.bodyRatio)
++          .setAlpha(fade)
++          .setPosition(
++            x + (moving ? runner.gait.facing : a.dir) * 32 * this.bodyRatio,
++            y - (173 - bob) / this.bodyRatio,
++          )
+           .setDisplaySize(size * this.bodyRatio, size / this.bodyRatio)
+           .setRotation(0.29 * Math.sin(t * 0.047))
+       } else actor.aura?.setVisible(false)
+@@ -336,6 +354,8 @@ export class Actors {
+         .setAlpha(amount)
+         .setTintFill(color)
+     }
++    if (moving) runner.show(a, depth, this.bodyRatio, flash)
++    else runner?.hide()
+     actor.hit = Math.max(0, actor.hit - delta)
+     actor.shock = Math.max(0, actor.shock - delta)
+     if (local) {
+diff --git a/src/art/effects.ts b/src/art/effects.ts
+index 733526d..36b9648 100644
+--- a/src/art/effects.ts
++++ b/src/art/effects.ts
+@@ -21,7 +21,7 @@ type Ring = {
+ }
+ type Strike = Extract<GameEvent, { type: 'strike' }>
+ type Hit = Extract<GameEvent, { type: 'hit' }>
+-type Trail = { rush: number; spin: number; foot: number; glint: number }
++type Trail = { rush: number; spin: number; glint: number }
+ const ADD = Phaser.BlendModes.ADD
+ const NORMAL = Phaser.BlendModes.NORMAL
+ const random = (lo: number, hi: number) => blend(lo, hi, Math.random())
+@@ -143,6 +143,9 @@ export class Effects {
+         .setBlendMode(i % 3 === 0 ? ADD : NORMAL)
+     }
+   }
++  footfall(x: number, y: number, effort: number) {
++    if (effort > 0.38) this.dust(x, y, 2, 0.63 * effort)
++  }
+   private dust(x: number, y: number, n = 6, power = 1) {
+     for (let i = 0, end = this.count(n); i < end; i++) {
+       const vx = random(-6, 6) * power,
+@@ -1095,7 +1098,7 @@ export class Effects {
+   private heroTrail(h: Hero, tick: number) {
+     let trail = this.trails.get(h.id)
+     if (!trail) {
+-      trail = { rush: -2, spin: -2, foot: 0, glint: tick + (h.id === 0 ? 32 : 10) }
++      trail = { rush: -2, spin: -2, glint: tick + (h.id === 0 ? 32 : 10) }
+       this.trails.set(h.id, trail)
+     }
+     const frost = h.style === 'frost',
+@@ -1144,11 +1147,7 @@ export class Effects {
+         .setTint(frost ? 0xff8be5 : astral ? 0xffbc96 : 0x57ff9e)
+         .setBlendMode(ADD)
+     }
+-    if (h.motion === 'run' && tick - trail.foot >= 6) {
+-      trail.foot = tick
+-      this.dust(h.x - h.dir * 30, h.y, 2, 0.6)
+-    }
+-    if (h.motion === 'idle' && tick >= trail.glint) {
++    if (h.motion === 'idle' && tick >= trail.glint && this.actors.get(h.id)?.visible) {
+       if (thunder && h.charge === THUNDER.threshold) {
+         if (this.session.profile.settings.flashes) this.staticSpark(h)
+         trail.glint = tick + 42
+diff --git a/src/game/resources.ts b/src/game/resources.ts
+index cb9e8aa..181e4d5 100644
+--- a/src/game/resources.ts
++++ b/src/game/resources.ts
+@@ -54,6 +54,8 @@ export class Resources {
+       const oldest = this.recentAtlases.values().next().value!
+       this.recentAtlases.delete(oldest)
+       if (this.scene.textures.exists(oldest)) this.scene.textures.remove(oldest)
++      const stride = 'stride-' + oldest
++      if (this.scene.textures.exists(stride)) this.scene.textures.remove(stride)
+     }
+   }
+   private effects() {
+diff --git a/src/game/scene.ts b/src/game/scene.ts
+index 745db5a..110a4a0 100644
+--- a/src/game/scene.ts
++++ b/src/game/scene.ts
+@@ -23,7 +23,6 @@ export class Arena extends Phaser.Scene {
+   private ready = false
+   private resources!: Resources
+   private transfer?: HTMLElement
+-  private lastStep = 0
+   private lastRender = 0
+   constructor(
+     readonly session: Session,
+@@ -88,7 +87,6 @@ export class Arena extends Phaser.Scene {
+   private resetCamera() {
+     this.scroll = this.cameraTarget
+     this.cameras.main.setScroll(this.scroll, 0)
+-    this.lastStep = 0
+   }
+   resize(layout: Layout) {
+     this.layout = layout
+@@ -148,7 +146,7 @@ export class Arena extends Phaser.Scene {
+     fetchRoom(1)
+   }
+   private step() {
+-    this.session.step(this.controls.sample(), this.controls.samplePartner())
++    this.session.step(this.controls.sample(), this.controls.samplePartner(), this.advanceGaits)
+     if (this.controls.loading) return
+     if (this.controls.couch && !this.session.duel) {
+       // Same-screen fighters push the edges of the shared viewport together.
+@@ -162,14 +160,20 @@ export class Arena extends Phaser.Scene {
+         }
+       }
+     }
+-    const c = this.session.combat
+-    if (this.session.player.motion === 'run' && c.tick - this.lastStep >= 13) {
+-      this.lastStep = c.tick
+-      sound.play('step', 0, 0.76)
+-    }
++    if (!this.session.link) this.advanceGaits()
+     this.scroll = blend(this.scroll, this.cameraTarget, 0.115)
+     if (Math.abs(this.cameraTarget - this.scroll) < 0.25) this.scroll = this.cameraTarget
+   }
++  private advanceGaits = () => {
++    if (this.controls.loading) return
++    const c = this.session.combat
++    for (const h of c.heroes) {
++      const contact = this.actors.step(h, c.tick)
++      if (!contact) continue
++      this.effects.footfall(contact.x, contact.y, contact.effort)
++      if (h === this.session.player) sound.play('step', 0, 0.36 + 0.4 * contact.effort)
++    }
++  }
+   private draw(delta: number) {
+     const x = Math.round(this.scroll)
+     this.cameras.main.setScroll(x, 0)
+diff --git a/src/game/session.ts b/src/game/session.ts
+index a285984..cfb3a24 100644
+--- a/src/game/session.ts
++++ b/src/game/session.ts
+@@ -452,7 +452,7 @@ export class Session {
+     this.age = d.age
+     this.phase = d.done ? (d.winner === this.seat ? 'won' : 'defeat') : d.phase
+   }
+-  private replayDuel = (a: number, b: number) => {
++  private replayDuel(a: number, b: number) {
+     const d = this.duel!
+     if (d.done) return
+     const events = d.step(a, b)
+@@ -478,7 +478,7 @@ export class Session {
+       } else this.emit(e)
+     }
+   }
+-  private stepDuel(input: HeroInput, second: HeroInput) {
++  private stepDuel(input: HeroInput, second: HeroInput, onReplayStep?: () => void) {
+     const d = this.duel!
+     if (d.done) return
+     const mask = packInput(input)
+@@ -490,7 +490,10 @@ export class Session {
+       this.emit({ type: 'handoff', reason })
+     }
+     if (this.link) {
+-      this.link.play(d, mask, this.replayDuel)
++      this.link.play(d, mask, (a, b) => {
++        this.replayDuel(a, b)
++        onReplayStep?.()
++      })
+       return
+     }
+     const other = this.partyMode === 'couch' ? packInput(second) : d.auto(this.seat === 0 ? 1 : 0)
+@@ -543,7 +546,7 @@ export class Session {
+     this.emit({ type: 'room' })
+     return true
+   }
+-  private replay = (a: number, b: number) => {
++  private replay(a: number, b: number) {
+     const t = this.trial!
+     const events = t.step(a, b)
+     this.syncTrial()
+@@ -572,7 +575,7 @@ export class Session {
+       }
+     }
+   }
+-  private stepTrial(input: HeroInput, second: HeroInput) {
++  private stepTrial(input: HeroInput, second: HeroInput, onReplayStep?: () => void) {
+     const t = this.trial!
+     if (t.done) return
+     const self = packInput({ ...input, ...this.pendingSupply })
+@@ -584,21 +587,26 @@ export class Session {
+       this.emit({ type: 'handoff', reason })
+     }
+     if (this.link) {
+-      this.link.play(t, self, this.replay)
++      this.link.play(t, self, (a, b) => {
++        this.replay(a, b)
++        onReplayStep?.()
++      })
+       return
+     }
+     const ally = this.partyMode === 'couch' ? packInput(second) : companion(t, this.seat === 0 ? 1 : 0)
+     if (this.seat === 0) this.replay(self, ally)
+     else this.replay(ally, self)
+   }
+-  step(input: HeroInput, second: HeroInput = {}) {
++  /** A network catch-up can include several changes of direction before the
++   * next render. Let presentation sample each replayed position in order. */
++  step(input: HeroInput, second: HeroInput = {}, onReplayStep?: () => void) {
+     this.clock++
+     if (this.duel) {
+-      this.stepDuel(input, second)
++      this.stepDuel(input, second, onReplayStep)
+       return
+     }
+     if (this.trial) {
+-      this.stepTrial(input, second)
++      this.stepTrial(input, second, onReplayStep)
+       return
+     }
+     if (this.awaitingInput) {
+diff --git a/tests/resource-life.test.ts b/tests/resource-life.test.ts
+index 4b5f780..3098afd 100644
+--- a/tests/resource-life.test.ts
++++ b/tests/resource-life.test.ts
+@@ -11,6 +11,7 @@ test('changing heroes and modes retains at most three combat sheets and can retu
+   const active = new Set<string>()
+   const seen = new Set<string>()
+   const atlases = new Set(['hero', 'frost', 'astral', 'thunder', 'foes', 'tide'])
++  const runners = ['hero', 'frost', 'astral', 'thunder']
+   const scene = {
+     textures: {
+       exists: (key: string) => active.has(key),
+@@ -24,9 +25,13 @@ test('changing heroes and modes retains at most three combat sheets and can retu
+       if (atlases.has(key)) {
+         seen.add(key)
+         active.add(key)
++        if (runners.includes(key)) active.add('stride-' + key)
+       }
+     }
+-    assert.ok(active.size <= 3)
++    assert.ok([...active].filter((key) => atlases.has(key)).length <= 3)
++    for (const key of runners) {
++      assert.equal(active.has('stride-' + key), active.has(key), 'orphaned run sheet for ' + key)
++    }
+     for (const key of expected) assert.ok(active.has(key), 'missing ' + key)
+   }
+   for (const hero of HERO_IDS) {
+diff --git a/src/art/run/astral.ts b/src/art/run/astral.ts
+new file mode 100644
+index 0000000..d5e31aa
+--- /dev/null
++++ b/src/art/run/astral.ts
+@@ -0,0 +1,114 @@
++import type { Rig } from './rig'
++
++/** The mage's sash sits in front of both legs. Her cloak, red hair and the
++ * two tails of the coat drag by different amounts as the shoulder turns. */
++export const astral: Rig = {
++  height: 107,
++  guard: { lean: -37, rise: 17, rear: -59, front: 44 },
++  thigh: {
++    frame: 'run5',
++    pivot: [140, 111],
++    end: [195, 113],
++    clip: 'M130 115 Q138 111 150 98 L167 98 L189 101 Q205 103 205 113 Q205 123 194 123 H141 Q131 123 130 115 Z',
++  },
++  shin: {
++    frame: 'run0',
++    pivot: [159, 149],
++    end: [192, 194],
++    clip: 'M151 156 Q146 145 154 141 Q164 137 172 147 L198 191 Q199 199 192 200 Q187 201 182 196 L153 177 Z',
++  },
++  foot: {
++    frame: 'run1',
++    pivot: [116, 194],
++    sole: [116, 217],
++    toe: [139, 217],
++    clip: 'M109 192 Q115 183 124 190 L128 196 L145 206 L145 217 L102 217 L102 198 Z',
++  },
++  layers: [
++    {
++      frame: 'pass0',
++      pivot: [141, 64],
++      at: [9, -50],
++      behind: true,
++      swing: 2,
++      flutter: 3.8,
++      delay: 0.16,
++      clip: 'M0 86 L30 72 L37 70 Q43 55 62 61 Q77 70 106 58 L146 54 L145 74 Q122 78 125 93 Q115 92 103 94 L84 102 Q68 108 56 106 H23 L0 106 Z',
++    },
++    {
++      frame: 'run1',
++      pivot: [68, 121],
++      at: [-53, 3],
++      behind: true,
++      flutter: 4.5,
++      delay: 0.22,
++      clip: 'M34 120 Q53 115 67 121 Q42 130 36 149 Q26 135 34 120 Z',
++    },
++    {
++      frame: 'pass0',
++      pivot: [147, 81],
++      at: [35, -51],
++      behind: true,
++      swing: -60,
++      delay: 0.03,
++      clip: 'M124 87 Q136 69 157 80 Q152 84 147 87 L147 92 L176 103 L174 118 L161 120 L129 101 Q122 98 124 87 Z',
++    },
++    // Torso and waistband cover the hip sockets. The belt stays with the chest.
++    {
++      frame: 'run0',
++      pivot: [122, 115],
++      at: [0, 0],
++      clip: 'M101 100 Q107 87 122 87 L130 85 L131 63 L157 54 L164 77 Q167 91 152 91 L142 100 L141 108 L146 119 Q132 114 131 112 Q121 123 108 123 Z',
++    },
++    {
++      frame: 'run0',
++      pivot: [123, 105],
++      at: [1, -10],
++      swing: 2.5,
++      flutter: 3.6,
++      delay: 0.11,
++      clip: 'M0 104 Q30 94 57 103 Q81 114 103 97 L133 105 Q126 109 112 120 Q93 136 61 127 Q26 116 0 141 Z',
++    },
++    {
++      frame: 'pass4',
++      pivot: [139, 76],
++      at: [9, -43],
++      guard: 37,
++      swing: 49,
++      delay: 0.025,
++      clip: 'M109 86 Q113 78 128 71 Q144 64 149 75 L132 86 L130 93 Q122 105 112 98 Q107 95 109 86 Z',
++    },
++    // The forearm follows the sleeve, opening the elbow on the backswing.
++    {
++      frame: 'pass4',
++      pivot: [123, 94],
++      parent: 5,
++      at: [-16, 18],
++      guard: -24,
++      swing: 27,
++      delay: 0.069,
++      clip: 'M116 95 Q121 85 130 91 L136 101 Q156 114 152 124 Q147 129 139 129 L133 116 L129 112 L116 100 Z',
++    },
++    {
++      frame: 'run0',
++      pivot: [148, 58],
++      at: [26, -57],
++      clip: 'M104 54 L151 50 L159 38 L173 51 L168 63 L175 81 L161 76 Q130 87 118 73 Q112 59 104 54 Z',
++    },
++    {
++      frame: 'run0',
++      pivot: [141, 44],
++      at: [19, -71],
++      swing: 1.6,
++      flutter: 3.3,
++      delay: 0.14,
++      clip: 'M0 8 H79 L99 26 L137 29 L149 38 L146 54 L104 54 Q70 64 54 60 L36 58 L0 70 Z',
++    },
++    {
++      frame: 'run0',
++      pivot: [158, 54],
++      at: [36, -61],
++      clip: 'M89 0 H205 L204 48 L181 54 L175 58 L163 58 L157 65 L146 56 L123 47 L119 31 L132 30 L115 24 L88 16 Z',
++    },
++  ],
++}
+diff --git a/src/art/run/frost.ts b/src/art/run/frost.ts
+new file mode 100644
+index 0000000..462c22c
+--- /dev/null
++++ b/src/art/run/frost.ts
+@@ -0,0 +1,165 @@
++import type { Rig } from './rig'
++
++// The white overskirt hides the hip hinge. The sashes, ponytail and arms
++// have separate anchors so their follow-through never moves the face.
++export const frost: Rig = {
++  height: 102,
++  guard: { lean: -25, rise: 18, rear: -60, front: 50 },
++  thigh: {
++    frame: 'stride0',
++    pivot: [171, 115],
++    end: [223, 130],
++    clip: 'M176 121 Q182 114 187 106 Q189 103 196 105 Q216 112 228 125 C235 134 228 143 216 139 L207 135 L185 127 Q177 124 176 121 Z',
++  },
++  shin: {
++    frame: 'stride0',
++    pivot: [224, 127],
++    end: [218, 182],
++    clip: 'M209 137 C211 126 217 122 225 122 Q233 125 233 134 L234 161 L226 173 Q225 189 214 185 Q209 184 209 177 L200 151 Z',
++  },
++  foot: {
++    frame: 'stride0',
++    pivot: [218, 182],
++    sole: [218, 199.5],
++    toe: [247, 199.5],
++    clip: 'M207 181 Q215 172 224 179 L253 194 L251 200 H206 Z',
++  },
++  layers: [
++    // The tucked fabric behind the legs anchors the torso as it straightens.
++    {
++      frame: 'step5',
++      pivot: [151, 102],
++      at: [0, 0],
++      clip: 'M144 87 L168 87 Q174 92 174 101 Q174 108 165 111 Q157 114 141 111 Z',
++      guard: -12,
++      behind: true,
++    },
++    {
++      frame: 'run0',
++      parent: 0,
++      stabilize: 0.4,
++      lift: 4,
++      pivot: [128, 81],
++      at: [1, -18],
++      clip: 'M0 60 H85 L95 66 L111 66 L133 81 L128 83 Q103 76 86 85 Q66 87 47 81 L23 87 L26 77 L0 86 Z',
++      swing: 3,
++      delay: 0.18,
++      flutter: 3.8,
++      behind: true,
++    },
++    {
++      frame: 'step5',
++      parent: 0,
++      stabilize: 0.3,
++      lift: 3,
++      pivot: [174, 21],
++      at: [23, -81],
++      clip: 'M18 0 H190 L181 27 L169 43 L142 52 L124 68 H24 Z',
++      swing: 1.4,
++      delay: 0.1,
++      flutter: 2.8,
++    },
++    {
++      frame: 'step5',
++      parent: 0,
++      guard: 12,
++      pivot: [183, 58],
++      at: [32, -44],
++      clip: 'M180 76 L186 61 L191 61 Q193 68 198 71 Q198 85 188 84 Q182 82 180 76 Z',
++      swing: -13,
++      delay: 0.035,
++    },
++    {
++      frame: 'step5',
++      parent: 3,
++      guard: -17,
++      pivot: [191, 77],
++      at: [8, 19],
++      clip: 'M184 76 L190 68 L202 65 L223 52 L239 56 L239 79 L202 81 Q192 87 185 82 Q183 80 184 76 Z',
++      swing: 3,
++      delay: 0.06,
++    },
++    {
++      frame: 'step5',
++      parent: 0,
++      pivot: [151, 102],
++      at: [0, 0],
++      clip: 'M157 21 Q157 14 164 8 L175 7 L185 12 L221 15 L221 49 L192 56 L192 67 L188 73 L180 79 L171 83 L168 89 Q158 95 144 94 L142 81 L147 77 L155 68 L162 63 L149 50 L171 40 L173 32 L162 30 Z',
++    },
++    {
++      frame: 'stride5',
++      parent: 0,
++      guard: 5,
++      lift: 1,
++      stabilize: 0.72,
++      pivot: [166, 85],
++      at: [-1, -19],
++      clip: 'M50 137 Q74 120 91 118 Q137 111 148 100 L166 84 L168 91 Q141 138 123 141 Q95 142 79 146 Q57 153 54 162 Z',
++      swing: 2,
++      delay: 0.16,
++      flutter: 2.7,
++    },
++    {
++      frame: 'run2',
++      parent: 6,
++      guard: -3,
++      pivot: [98, 95],
++      at: [-43, 29],
++      clip: 'M14 92 Q38 72 66 82 Q83 91 100 92 Q100 99 86 98 Q42 93 15 119 Z',
++      swing: 2.6,
++      delay: 0.22,
++      flutter: 3.2,
++    },
++    {
++      frame: 'step5',
++      parent: 0,
++      guard: 9,
++      stabilize: 0.36,
++      pivot: [152, 85],
++      at: [1, -17],
++      clip: 'M81 136 Q117 127 138 93 L149 80 L168 88 L162 91 L155 112 Q148 130 143 143 L131 142 L117 147 L93 166 Q93 141 81 136 Z',
++      swing: -1.8,
++      delay: 0.08,
++      flutter: 2.2,
++    },
++    // The arm lifts before the wrist turns the sword from forward guard
++    // into its trailing pose. Keep the blade clear of the floor on turns.
++    {
++      frame: 'step5',
++      parent: 0,
++      guard: -35,
++      lift: 53,
++      stabilize: 1,
++      pivot: [162, 59],
++      at: [11, -43],
++      clip: 'M129 68 Q136 55 145 54 Q155 52 169 58 L168 67 Q149 74 135 76 Q128 78 129 68 Z',
++      swing: 4.5,
++      delay: 0.025,
++    },
++    {
++      frame: 'step5',
++      parent: 9,
++      guard: -85,
++      lift: 40,
++      pivot: [136, 72],
++      at: [-26, 13],
++      clip: 'M104 84 L115 80 L131 64 Q142 61 142 72 L135 76 L129 79 L112 89 Q105 93 104 84 Z',
++    },
++    {
++      frame: 'step5',
++      parent: 10,
++      guard: -74,
++      lift: -98,
++      pivot: [109, 89],
++      at: [-27, 17],
++      clip: 'M0 150 L85 99 L91 95 L86 94 L88 92 L95 91 L97 83 L101 89 L104 84 Q115 79 116 86 Q113 90 110 95 L105 98 L104 107 L100 103 L94 103 L89 103 L75 113 L0 151 Z',
++    },
++    {
++      frame: 'step5',
++      parent: 0,
++      pivot: [162, 59],
++      at: [11, -43],
++      clip: 'M146 49 Q158 42 176 43 Q186 54 178 63 Q159 63 146 49 Z',
++    },
++  ],
++}
+diff --git a/src/art/run/gait.ts b/src/art/run/gait.ts
+new file mode 100644
+index 0000000..96810c9
+--- /dev/null
++++ b/src/art/run/gait.ts
+@@ -0,0 +1,153 @@
++import type { Direction, Hero } from '../../combat'
++import { blend, clamp } from '../../util/math'
++import type { Rig } from './rig'
++import { DENSITY, LAND, STANCE, STRIDE, ground, guardX, type Stride } from './kinematics'
++
++type Travel = Pick<Hero, 'x' | 'y' | 'z' | 'dir' | 'motion'>
++
++interface Footfall {
++  x: number
++  y: number
++  effort: number
++}
++
++/**
++ * A visual clock. Sample once per active combat step, *after* walls, arena
++ * separation and couch co-op limits. Never feed any of it back to combat.
++ */
++export class Gait implements Stride {
++  phase = 0
++  span = STRIDE
++  depth = 0
++  effort = 1
++  lead = 1
++  turn = 0
++  facing: Direction
++  pin?: { far: boolean; x: number; y: number }
++  private support?: { far: boolean; x: number; y: number }
++  private x: number
++  private y: number
++  private tick: number
++  private lastContact = -Infinity
++  private transition = 0
++  private backwards = false
++
++  private guard: Rig['guard']
++  constructor(h: Travel, tick: number, rig: Rig) {
++    this.guard = rig.guard
++    this.x = h.x
++    this.y = h.y
++    this.facing = h.dir
++    this.tick = tick
++  }
++
++  get weight() {
++    return this.transition / 6
++  }
++
++  advance(h: Travel, tick: number, ratio: number): Footfall | undefined {
++    // A repeated tick may be a hit stop or a network stall. Hold that pose.
++    if (this.tick === tick) return
++    const ticks = Math.max(1, tick - this.tick)
++    const dx = (h.x - this.x) / ratio,
++      dy = (h.y - this.y) * ratio
++    this.x = h.x
++    this.y = h.y
++    this.tick = tick
++    if (h.z !== 0 || (h.motion !== 'run' && h.motion !== 'idle')) {
++      this.transition = this.turn = 0
++      this.support = this.pin = undefined
++      this.facing = h.dir
++      return
++    }
++    // Roll through a compact pose on a quick reversal. The input, hit tests
++    // and attacks change sides instantly. Complete the pivot even when the
++    // opposite key was tapped for only one tick before braking.
++    const entering = !this.transition
++    if (entering) this.facing = h.dir
++    if (this.facing !== h.dir) {
++      this.turn = Math.min(1, this.turn + ticks / 3)
++      if (this.turn === 1) {
++        this.facing = h.dir
++        this.phase = (1 + STANCE - this.phase) % 1
++        this.lead *= -1
++        this.support = this.pin = undefined
++      }
++    } else this.turn = Math.max(0, this.turn - ticks / 4)
++    const distance = Math.hypot(dx, dy)
++    if (h.motion === 'idle' || distance < 0.001) {
++      this.transition = Math.max(0, this.transition - ticks)
++      if (!this.transition) {
++        this.facing = h.dir
++        this.turn = 0
++      }
++      this.support = undefined
++      if (this.pin) {
++        const fade = this.transition / (this.transition + ticks)
++        this.pin.x *= fade
++        this.pin.y *= fade
++      }
++      return
++    }
++    // Use a cone with hysteresis. Small horizontal stick noise during a
++    // lane change must not switch the animation in and out of reverse.
++    const forward = (dx * this.facing) / distance
++    const backing = forward < (this.backwards && !entering ? -0.16 : -0.32)
++    this.backwards = backing
++    const speed = Math.hypot(dx * ratio, dy / (0.72 * ratio)) / ticks
++    const pace = clamp(speed / 7.25)
++    const effort = backing && this.facing === h.dir ? pace * 0.51 : pace
++    const ease = entering ? 1 : 1 - 0.66 ** ticks
++    this.effort = blend(this.effort, effort, ease)
++    const across = Math.abs(dx) / distance
++    const length = blend(132, STRIDE, this.effort) * blend(0.55, 1, across)
++    this.span = blend(this.span, length * forward * (backing ? -1 : 1), ease)
++    this.depth = blend(this.depth, ((length * dy) / distance) * (backing ? -1 : 1), ease)
++    if (entering) {
++      this.phase = backing ? STANCE : 0
++      this.lead = backing ? -1 : 1
++    }
++    this.transition = Math.min(6, this.transition + ticks)
++    const old = this.phase
++    const next = old + ((distance * DENSITY) / length) * (backing ? -1 : 1)
++    this.phase = next - Math.floor(next)
++    if (this.weight === 1) this.lead = Math.cos((this.phase + 0.05) * 2 * Math.PI) >= 0 ? 1 : -1
++
++    if (this.phase % 0.5 > STANCE) {
++      this.support = undefined
++      return
++    }
++    // Begin from the wider fighting stance. Hold the leading foot in place
++    // until the first toe-off, without carrying that offset to later steps.
++    const start = entering && !backing ? clamp(this.guard.front - LAND * STRIDE, 0, 24) * across : 0
++    const { x, y } = this.plant(ratio, start)
++    const mark = backing ? STANCE : 0
++    if (
++      Math.floor((old - mark) * 2) === Math.floor((next - mark) * 2) ||
++      tick - this.lastContact < 6 ||
++      this.turn
++    )
++      return
++    this.lastContact = tick
++    return { x, y, effort: this.effort }
++  }
++
++  // Keep the same world-space contact through changes of stick pressure.
++  // Limit reach if a player changes lanes in the middle of a step.
++  private plant(ratio: number, start: number) {
++    const far = this.phase >= 0.5
++    const [sx, sy] = ground(this.phase % 0.5, this.span, this.depth, far)
++    const scaleX = (this.facing * ratio) / DENSITY,
++      scaleY = 1 / (ratio * DENSITY)
++    const base = { far, x: this.x + sx * scaleX, y: this.y + sy * scaleY }
++    if (this.support?.far !== far) this.support = { ...base, x: base.x + start * scaleX }
++    const x = clamp((this.support.x - base.x) / scaleX, -16, 24)
++    const y = clamp((this.support.y - base.y) / scaleY, -10, 10)
++    this.pin = {
++      far,
++      x: x + (sx - guardX(this.guard, far, this.lead)) * (1 - this.weight),
++      y: y + sy * (1 - this.weight),
++    }
++    return this.support
++  }
++}
+diff --git a/src/art/run/kinematics.ts b/src/art/run/kinematics.ts
+new file mode 100644
+index 0000000..4100dce
+--- /dev/null
++++ b/src/art/run/kinematics.ts
+@@ -0,0 +1,195 @@
++import { blend, clamp } from '../../util/math'
++import type { Cut, Joint, Point, Rig, Segment } from './rig'
++
++// Atlas pixels per world pixel, full two-step length, and support fraction.
++export const DENSITY = 1.2
++export const STRIDE = 320
++export const STANCE = 0.36
++export const LAND = 0.143
++const LANE_SPAN = STRIDE * 0.55
++export const guardX = (guard: Rig['guard'], far: boolean, lead: number) =>
++  (far ? -1 : 1) === lead ? guard.front : guard.rear
++const TAU = Math.PI * 2
++const deg = Math.PI / 180
++const smooth = (s: number) => clamp(s) ** 2 * (3 - 2 * clamp(s))
++const distance = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1])
++const angle = (a: Point, b: Point) => Math.atan2(b[1] - a[1], b[0] - a[0])
++const vec = (x: number, y: number, a: number): Point => [
++  x * Math.cos(a) - y * Math.sin(a),
++  x * Math.sin(a) + y * Math.cos(a),
++]
++
++export interface Stride {
++  /** One complete cycle per two steps, 0 = near heel touching down. */
++  phase: number
++  /** Travel per cycle projected along the facing axis. */
++  span: number
++  /** 0 while settling into guard, 1 at full sprint. */
++  effort: number
++  /** Stride weight from standing to running. */
++  weight: number
++  /** Projected change of lanes per cycle, in the same coordinate system as span. */
++  depth?: number
++  lead?: number
++  turn?: number
++  pin?: { far: boolean; x: number; y: number }
++}
++export const fullStride = (phase: number): Stride => ({ phase, span: STRIDE, effort: 1, weight: 1 })
++
++// Cubic interpolation with end velocities in units per cycle. The foot must
++// enter and leave ground contact at exactly the speed of the passing floor.
++function hermite(a: number, b: number, va: number, vb: number, t: number, dt: number) {
++  const u = 1 - t
++  return blend(a, b, t * t * (3 - 2 * t)) + t * u * dt * (u * va - t * vb)
++}
++
++type Target = readonly [x: number, y: number, pitch: number]
++
++const lateralOffset = (depth: number, far: boolean) => ((far ? -14 : 14) * Math.abs(depth)) / LANE_SPAN
++const frontEdge = (depth: number) => (STANCE / 2) * depth - 0.08 * Math.abs(depth)
++
++/** Reference on the floor before the boot rolls around the toe. */
++export function ground(p: number, span: number, depth: number, far: boolean): Point {
++  return [(LAND - p) * span + lateralOffset(depth, far), frontEdge(depth) - p * depth]
++}
++
++/** Position of the point directly below the ankle, relative to the ground. */
++function soleAt(
++  p: number,
++  span: number,
++  effort: number,
++  toe: number,
++  length: number,
++  clearance: number,
++  depth: number,
++): Target {
++  const lane = clamp(Math.abs(depth) / LANE_SPAN)
++  const roll = (0.34 - 0.15 * lane) * effort
++  const front = frontEdge(depth)
++  const rear = front - STANCE * depth
++  const push = (pitch: number): Target => [toe * (1 - Math.cos(pitch)), -toe * Math.sin(pitch), pitch]
++  if (p <= STANCE) {
++    const [x, y, a] = push(roll * smooth((p - 0.25) / (STANCE - 0.25)))
++    return [(LAND - p) * span + x, y + front - p * depth, a]
++  }
++  const [x, y] = push(roll)
++  const height = (0.25 + effort * 0.75) * (1 - 0.43 * lane)
++  const swingEffort = effort * (1 - 0.52 * lane)
++  const swing = (span / STRIDE) * (length / 111)
++  const lift = clearance - length * 0.55
++  // Lift the heel behind the knee, swing through under the hip, then extend
++  // and retract before contact. The toe stays on the ground during roll-off.
++  const keys: [number, number, number, number, number, number, number][] = [
++    [STANCE, (LAND - STANCE) * span + x, y + rear, roll, -span, -depth, 0],
++    [
++      0.46,
++      -107 * swing,
++      -(lift + 10) * height + 0.54 * rear,
++      0.93 * swingEffort,
++      -0.49 * span,
++      -170 * height - 1.5 * rear,
++      6.5 * swingEffort,
++    ],
++    [0.58, -85 * swing, -64 * height, 1.41 * swingEffort, 1.6 * span, 0, -0.5 * swingEffort],
++    [0.77, 31 * swing, -43 * height, 0.5 * swingEffort, 1.94 * span, 48 * height, -6.4 * swingEffort],
++    [0.897, 92 * swing, -lift * height + 0.33 * front, -0.25 * swingEffort, 0, 138 * height + front * 4, 0],
++    [1, LAND * span, front, 0, -span, -depth, 0],
++  ]
++  const i = keys.findIndex((k) => k[0] >= p)
++  const a = keys[i - 1],
++    b = keys[i],
++    dt = b[0] - a[0]
++  const component = (j: number) => hermite(a[j], b[j], a[j + 3], b[j + 3], (p - a[0]) / dt, dt)
++  return [component(1), component(2), component(3)]
++}
++
++export function skeleton(rig: Rig, stride: Stride): Joint[] {
++  const { phase, span, weight, effort, depth = 0, lead = 1, turn = 0 } = stride
++  const cycle = TAU * phase
++  const run = effort * weight
++  const rise = 0.5 + 0.5 * Math.cos(2 * cycle + 0.95)
++  const hipX = Math.sin(cycle) * 1.6 * run
++  const lane = Math.abs(depth) / LANE_SPAN
++  const hipY =
++    -rig.height - blend(rig.guard.rise, (5 + 3 * effort) * rise + 6 * (1 - effort) - lane * 10, weight)
++  const tilt = blend(
++    rig.guard.lean * deg,
++    -0.3 * (1 - effort) + (0.017 * Math.sin(cycle - 0.52) - 0.19 * lane) * effort,
++    weight,
++  )
++  const lean = blend(tilt, -0.55, turn)
++  const result: Joint[] = []
++  function add(cut: Cut, x: number, y: number, angle: number, far = false, scale = 1) {
++    result.push({ cut, x, y, angle, far, scale })
++  }
++  const layers: Joint[] = []
++  const reach = weight * (1 - 0.57 * turn)
++  const transition = Math.sin(Math.PI * reach)
++  function upper(behind: boolean) {
++    for (const [index, layer] of rig.layers.entries()) {
++      if (!!layer.behind !== behind) continue
++      const parent = layer.parent === undefined ? undefined : layers[layer.parent]
++      const origin = parent?.angle ?? lean
++      const [dx, dy] = vec(...layer.at, origin)
++      const t = cycle - TAU * (layer.delay ?? 0)
++      const rotation = (layer.swing ?? 0) * Math.cos(t) + (layer.flutter ?? 0) * Math.sin(t * 2)
++      const rest = (layer.angle ?? 0) + (layer.guard ?? 0) * (1 - reach) + (layer.lift ?? 0) * transition
++      add(
++        layer,
++        (parent?.x ?? hipX) + dx,
++        (parent?.y ?? hipY) + dy,
++        origin - lean * (layer.stabilize ?? 0) + deg * (rest + rotation * (0.38 * weight + 0.62 * run)),
++      )
++      layers[index] = result[result.length - 1]
++    }
++  }
++  const { thigh, shin, foot } = rig
++  const a = distance(thigh.pivot, thigh.end),
++    b = distance(shin.pivot, shin.end)
++  const toe = distance(foot.sole, foot.toe)
++  function leg(far: boolean) {
++    const p = (phase + (far ? 0.5 : 0)) % 1
++    const [sx, sy, tilt] = soleAt(
++      p,
++      span,
++      effort,
++      toe,
++      a + b,
++      rig.height + 8 - distance(foot.sole, foot.pivot),
++      depth,
++    )
++    const pitch = tilt * weight - angle(foot.sole, foot.toe)
++    // Blend the point touching the ground, then recover the ankle. Blending
++    // ankle positions directly lets the toe sink during a rolling stop.
++    const [fx, fy] = vec(foot.toe[0] - foot.pivot[0], foot.toe[1] - foot.pivot[1], pitch)
++    const lateral = lateralOffset(depth, far)
++    const pin = stride.pin?.far === far ? stride.pin : undefined
++    // Let go with zero relative velocity on either side of stance. A
++    // fixed per-tick decay would jerk the boot backwards at slow speeds.
++    const hold = pin ? 1 - smooth(Math.min(p - STANCE, 1 - p) / (0.5 - STANCE)) : 0
++    const tx = blend(guardX(rig.guard, far, lead) + toe, sx + lateral + toe * Math.cos(tilt), weight)
++    const ax = tx - fx + (pin?.x ?? 0) * hold
++    const ay = (sy + toe * Math.sin(tilt)) * weight - fy + (pin?.y ?? 0) * hold
++    const dx = ax - hipX,
++      dy = ay - hipY,
++      reach = Math.hypot(dx, dy)
++    const stretch = 1 + 0.023 * Math.log1p(Math.exp((reach / ((a + b) * 0.992) - 1) / 0.023))
++    const d = reach / stretch
++    // Two rigid segments. Choose the forward-facing solution of the two
++    // circles, including on mirrored and backwards steps.
++    const flex = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1))
++    const thighAngle = Math.atan2(dy, dx) - flex
++    const kx = hipX + Math.cos(thighAngle) * a * stretch
++    const ky = hipY + Math.sin(thighAngle) * a * stretch
++    const segment = (piece: Segment, x: number, y: number, rad: number) =>
++      add(piece, x, y, rad - angle(piece.pivot, piece.end), far, stretch)
++    add(foot, ax, ay, pitch, far)
++    segment(shin, kx, ky, Math.atan2(ay - ky, ax - kx))
++    segment(thigh, hipX, hipY, thighAngle)
++  }
++  upper(true)
++  leg(true)
++  leg(false)
++  upper(false)
++  return result
++}
+diff --git a/src/art/run/rig.ts b/src/art/run/rig.ts
+new file mode 100644
+index 0000000..b7f1bc2
+--- /dev/null
++++ b/src/art/run/rig.ts
+@@ -0,0 +1,65 @@
++/**
++ * Coordinate system for the side-view skeleton. Cuts are vector masks over
++ * existing atlas frames, in source pixels measured from each frame's top left.
++ * All measurements below use that same density. The camera scale is applied
++ * once, to the whole assembled character. Positive angles turn clockwise.
++ */
++export type Point = readonly [number, number]
++export type Cut = {
++  frame: string
++  /** Closed SVG clip path, in the frame's native pixels. */
++  clip: string
++  /** Local centre of rotation. */
++  pivot: Point
++  /** Centre of a charged gauntlet in its original frame. */
++  glove?: Point
++}
++export type Segment = Cut & { end: Point }
++export type Boot = Cut & {
++  /** Floor directly beneath ankle (pivot) and front edge of sole, foot flat. */
++  sole: Point
++  toe: Point
++}
++export type Layer = Cut & {
++  /** Earlier layer index. When present, at and rotation are relative to this joint. */
++  parent?: number
++  /** Position of the pivot relative to the hip, before torso rotation. */
++  at: Point
++  /** Local angle of the resting texture and corrections for drawing the
++   * arm back from guard. Lift peaks midway through that short transition. */
++  angle?: number
++  guard?: number
++  lift?: number
++  /** How much torso tilt the joint compensates for. */
++  stabilize?: number
++  /** Degrees over one stride, positive at near-leg touchdown. */
++  swing?: number
++  /** Phase delay, in fractions of a full two-step stride. */
++  delay?: number
++  /** Secondary motion in degrees, twice a stride, for hair and fabric. */
++  flutter?: number
++  /** Draw before either leg. Otherwise draw over both, in listed order. */
++  behind?: boolean
++}
++export type Rig = {
++  /** Distance between hip and sole at mid-stance (lowest point). */
++  height: number
++  /** Standing guard, matched to the idle drawing. Lean is in degrees, rise
++   * and ankle offsets on the ground are in the native atlas coordinates. */
++  guard: { lean: number; rise: number; rear: number; front: number }
++  thigh: Segment
++  shin: Segment
++  foot: Boot
++  /** Back-to-front drawing order. */
++  layers: readonly Layer[]
++}
++
++/** One rigid piece of the animated puppet, still in atlas pixels. */
++export interface Joint {
++  cut: Cut
++  x: number
++  y: number
++  angle: number
++  scale: number
++  far: boolean
++}
+diff --git a/src/art/run/runner.ts b/src/art/run/runner.ts
+new file mode 100644
+index 0000000..e1eed70
+--- /dev/null
++++ b/src/art/run/runner.ts
+@@ -0,0 +1,122 @@
++import Phaser from 'phaser'
++import type { Hero, HeroStyle } from '../../combat'
++import { Gait } from './gait'
++import { DENSITY, fullStride, skeleton } from './kinematics'
++import type { Joint, Rig } from './rig'
++import { pack } from './sheet'
++import { wind } from './wind'
++import { frost } from './frost'
++import { thunder } from './thunder'
++import { astral } from './astral'
++
++const rigs: Record<HeroStyle, Rig> = { wind, frost, thunder, astral }
++type Image = Phaser.GameObjects.Image
++
++// Rasterize each mask just once, on load. During play the pieces are batched
++// like ordinary sprites, with no per-frame readback or texture upload.
++function prepare(scene: Phaser.Scene, key: string, atlas: string, joints: Joint[]) {
++  if (scene.textures.exists(key)) return
++  const source = scene.textures.get(atlas)
++  const image = source.getSourceImage() as HTMLImageElement
++  const sheet = pack(joints)
++  const texture = scene.textures.createCanvas(key, sheet.width, sheet.height)!
++  const ctx = texture.getContext()
++  for (const { cut, far, x, y, left, top, width, height, index } of sheet.cells) {
++    const f = source.get(cut.frame)
++    ctx.save()
++    ctx.translate(x - left, y - top)
++    ctx.clip(new Path2D(cut.clip))
++    ctx.drawImage(image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight)
++    if (far) {
++      ctx.globalCompositeOperation = 'source-atop'
++      ctx.fillStyle = 'rgba(12,13,27,.25)'
++      ctx.fillRect(left, top, width, height)
++    }
++    ctx.restore()
++    const frame = texture.add(String(index), 0, x, y, width, height)!
++    frame.customPivot = true
++    frame.pivotX = (cut.pivot[0] - left) / width
++    frame.pivotY = (cut.pivot[1] - top) / height
++  }
++  texture.refresh()
++}
++
++/** One articulated character, with the same depth and reflection as its
++ * combat sprite. All fighters of one class share the same texture. */
++export class Runner {
++  readonly gait: Gait
++  private rig: Rig
++  private body: Phaser.GameObjects.Container
++  private pieces: Image[]
++  private flashes?: Image[]
++  hand?: { x: number; y: number }
++  constructor(
++    private scene: Phaser.Scene,
++    h: Hero,
++    tick: number,
++  ) {
++    this.rig = rigs[h.style]
++    this.gait = new Gait(h, tick, this.rig)
++    const atlas = h.style === 'wind' ? 'hero' : h.style
++    const key = 'stride-' + atlas
++    const rest = skeleton(this.rig, fullStride(0))
++    prepare(scene, key, atlas, rest)
++    this.body = scene.add.container().setVisible(false)
++    this.pieces = rest.map((_, i) => {
++      const img = new Phaser.GameObjects.Image(scene, 0, 0, key, String(i))
++      this.body.add(img)
++      return img
++    })
++  }
++
++  hide() {
++    this.body.setVisible(false)
++    this.hand = undefined
++  }
++
++  show(h: Hero, depth: number, ratio: number, flash: Image) {
++    this.body
++      .setVisible(true)
++      .setDepth(depth)
++      .setPosition(h.x, h.y)
++      .setScale((this.gait.facing * ratio) / DENSITY, 1 / (DENSITY * ratio))
++    if (flash.visible && !this.flashes) {
++      this.flashes = this.pieces.map((piece) => {
++        const img = new Phaser.GameObjects.Image(this.scene, 0, 0, piece.texture, piece.frame.name)
++          .setOrigin(piece.originX, piece.originY)
++          .setBlendMode(Phaser.BlendModes.ADD)
++        this.body.add(img)
++        return img
++      })
++    }
++    const pose = skeleton(this.rig, this.gait)
++    for (const [i, j] of pose.entries()) {
++      const piece = this.pieces[i]
++      piece.setPosition(j.x, j.y).setRotation(j.angle).setScale(j.scale)
++      const fx = this.flashes?.[i]
++      fx?.setVisible(flash.visible)
++      if (fx && flash.visible) {
++        fx.setPosition(j.x, j.y)
++          .setRotation(j.angle)
++          .setScale(j.scale)
++          .setAlpha(flash.alpha)
++          .setTintFill(flash.tintTopLeft)
++      }
++      if (j.cut.glove && !('behind' in j.cut && j.cut.behind)) {
++        const dx = j.cut.glove[0] - j.cut.pivot[0],
++          dy = j.cut.glove[1] - j.cut.pivot[1]
++        const c = Math.cos(j.angle),
++          s = Math.sin(j.angle)
++        this.hand = {
++          x: h.x + (j.x + c * dx - s * dy) * this.body.scaleX,
++          y: h.y + (j.y + s * dx + c * dy) * this.body.scaleY,
++        }
++      }
++    }
++    flash.setVisible(false)
++  }
++
++  destroy() {
++    this.body.destroy()
++  }
++}
+diff --git a/src/art/run/sheet.ts b/src/art/run/sheet.ts
+new file mode 100644
+index 0000000..9114922
+--- /dev/null
++++ b/src/art/run/sheet.ts
+@@ -0,0 +1,43 @@
++import type { Joint } from './rig'
++
++// The binding files only use absolute M/L/Q/C/H/V/Z. Each curve lies inside
++// the box of its endpoints and controls. Cropping to that box avoids drawing
++// a whole transparent character-sized quad for every finger, boot and sash.
++function bounds(path: string) {
++  const xs: number[] = [],
++    ys: number[] = []
++  for (const [, cmd, values] of path.matchAll(/([A-Z])([^A-Z]*)/g)) {
++    const points = values.match(/-?\d*\.?\d+/g)?.map(Number) ?? []
++    if (cmd === 'H') xs.push(...points)
++    else if (cmd === 'V') ys.push(...points)
++    else points.forEach((n, i) => (i % 2 ? ys : xs).push(n))
++  }
++  const left = Math.floor(Math.min(...xs)),
++    top = Math.floor(Math.min(...ys))
++  const width = Math.ceil(Math.max(...xs)) - left,
++    height = Math.ceil(Math.max(...ys)) - top
++  return { left, top, width, height }
++}
++
++/** One small atlas per class, reused by both players and released with the
++ * associated combat sheet. Preserve the original layer number after packing. */
++export function pack(joints: Joint[]) {
++  const cells = joints.map(({ cut, far }, index) => ({ cut, far, index, ...bounds(cut.clip), x: 0, y: 0 }))
++  cells.sort((a, b) => b.height - a.height)
++  const pad = 2,
++    width = 512
++  let x = pad,
++    y = pad,
++    bottom = 0
++  for (const cell of cells) {
++    if (x + cell.width + pad > width) {
++      x = pad
++      y = bottom + pad
++    }
++    cell.x = x
++    cell.y = y
++    x += cell.width + pad * 2
++    bottom = Math.max(bottom, y + cell.height + pad)
++  }
++  return { width, height: bottom, cells }
++}
+diff --git a/src/art/run/thunder.ts b/src/art/run/thunder.ts
+new file mode 100644
+index 0000000..c7a3bfb
+--- /dev/null
++++ b/src/art/run/thunder.ts
+@@ -0,0 +1,107 @@
++import type { Rig } from './rig'
++
++// The baggy trouser cuff hides the knee pivot. The second brass wrap belongs
++// to the calf so the shoe can roll off the ground without twisting the band.
++export const thunder: Rig = {
++  height: 106,
++  guard: { lean: -25, rise: 2, rear: -81, front: 69 },
++  thigh: {
++    frame: 'run0',
++    pivot: [131, 129],
++    end: [185, 157],
++    clip: 'M111 139 Q107 119 131 118 L147 123 L162 124 L197 130 C211 145 207 159 198 166 Q191 177 181 177 Q166 177 162 165 L131 154 Z',
++  },
++  shin: {
++    frame: 'run0',
++    pivot: [185, 153],
++    end: [219, 195],
++    clip: 'M175 161 Q174 143 191 145 Q203 146 214 164 L228 188 Q229 197 222 199 Q215 202 208 196 L186 180 Q176 170 175 161 Z',
++  },
++  foot: {
++    frame: 'stride5',
++    pivot: [165, 197],
++    sole: [165, 215],
++    toe: [190, 215],
++    clip: 'M150 203 Q155 188 166 191 Q175 197 182 198 L201 202 L201 216 L144 216 Z',
++  },
++  layers: [
++    // Ponytail, tied just below the gold clasp.
++    {
++      frame: 'run0',
++      pivot: [166, 36],
++      at: [32, -93],
++      clip: 'M62 0 H178 L172 27 L168 43 L151 49 L135 48 Q140 41 136 42 Q128 47 119 47 L124 42 Q110 44 103 42 L87 40 L74 42 Z',
++      flutter: 3.4,
++      swing: 1.2,
++      delay: 0.06,
++      behind: true,
++    },
++    // Far shoulder (layer 1) and forearm. The cuff overlaps the elbow.
++    {
++      frame: 'jump5',
++      pivot: [122, 98],
++      at: [21, -55],
++      clip: 'M102 115 Q105 80 122 83 Q150 85 139 107 L133 112 Q133 124 123 134 Q125 144 111 144 Q97 145 98 134 Z',
++      guard: -15,
++      swing: -79,
++      delay: -0.025,
++      behind: true,
++    },
++    {
++      frame: 'jump4',
++      pivot: [160, 118],
++      parent: 1,
++      glove: [184, 151],
++      at: [-11, 40],
++      clip: 'M150 117 Q149 105 162 105 Q177 104 184 111 L203 136 L203 161 L189 171 L160 166 Q159 137 150 117 Z',
++      guard: -54,
++      swing: -8,
++      delay: 0.025,
++      behind: true,
++    },
++    // Let the sash trail the hips while the buckle stays on the trunk.
++    {
++      frame: 'run0',
++      pivot: [138, 117],
++      at: [4, -12],
++      clip: 'M45 139 L63 121 L94 122 L115 104 L152 111 L148 126 Q147 135 132 137 Q100 135 100 168 L90 157 L73 150 L81 136 L60 137 Z',
++      flutter: 3,
++      swing: 4.5,
++      delay: 0.075,
++    },
++    {
++      frame: 'run0',
++      pivot: [134, 129],
++      at: [0, 0],
++      clip: 'M127 77 Q128 59 142 51 L169 49 L160 39 L163 29 L172 26 L183 22 L210 21 L218 61 L198 73 L190 76 Q186 80 183 88 Q176 101 168 103 L158 112 L157 121 L144 124 L121 130 L103 119 L118 104 L124 93 Q122 86 127 77 Z',
++    },
++    // Near shoulder (layer 5) and front gauntlet counter the leading knee.
++    {
++      frame: 'step1',
++      pivot: [121, 68],
++      at: [9, -60],
++      clip: 'M114 57 Q124 53 131 63 Q138 77 121 84 Q119 92 106 94 Q97 98 89 97 Q79 93 89 86 L99 72 L106 66 Z',
++      guard: 24,
++      swing: 61,
++      delay: -0.04,
++    },
++    {
++      frame: 'step2',
++      parent: 5,
++      glove: [99, 105],
++      pivot: [72, 83],
++      at: [-26, 24],
++      clip: 'M61 89 Q58 75 72 73 L90 79 Q99 84 102 93 Q113 89 116 97 Q121 103 115 112 Q109 119 100 121 Q89 122 84 116 L80 107 Q72 105 70 97 Q64 96 61 89 Z',
++      swing: 16,
++      delay: 0.018,
++    },
++    {
++      frame: 'run0',
++      pivot: [155, 52],
++      at: [21, -77],
++      clip: 'M0 27 L53 29 L71 42 L100 48 Q108 46 117 46.5 L128 49.5 L145 50.3 L159 51 L157 54 Q132 55 117 53 L103 59 L96 61 L77 71 L53 78 L17 72 L6 83 Z',
++      flutter: 3.5,
++      delay: 0.11,
++    },
++  ],
++}
+diff --git a/src/art/run/wind.ts b/src/art/run/wind.ts
+new file mode 100644
+index 0000000..0db0576
+--- /dev/null
++++ b/src/art/run/wind.ts
+@@ -0,0 +1,114 @@
++import type { Rig } from './rig'
++
++// The belt and pauldron cover the coat and sword-arm hinges. Both ribbons
++// trail the shoulder, with the lower one catching up later in the stride.
++export const wind: Rig = {
++  height: 113,
++  guard: { lean: -28, rise: 3, rear: -85, front: 75 },
++  thigh: {
++    frame: 'foot0',
++    pivot: [153, 118],
++    end: [211, 126],
++    clip: 'M136 126 Q155 119 171 101 L212 108 L235 116 L231 132 Q226 143 214 143 L198 134 L166 134 L150 130 Z',
++  },
++  shin: {
++    frame: 'foot0',
++    pivot: [212, 128],
++    end: [212, 190],
++    clip: 'M198 135 Q200 123 212 122 Q227 119 230 132 L228 163 L224 193 Q210 196 203 192 L197 157 Z',
++  },
++  foot: {
++    frame: 'foot0',
++    pivot: [212, 190],
++    sole: [212, 214.5],
++    toe: [246, 214.5],
++    clip: 'M201 191 Q211 187 224 189 L251 202 V215 H196 Z',
++  },
++  layers: [
++    // Scarf.
++    {
++      frame: 'foot0',
++      pivot: [183, 38],
++      at: [33, -72],
++      clip: 'M17 2 L119 0 L180 21 L181 34 Q160 34 143 42 Q106 50 84 30 Q63 10 43 22 L14 29 Z',
++      swing: 2.1,
++      flutter: 3.8,
++      delay: 0.125,
++      behind: true,
++    },
++    {
++      frame: 'foot0',
++      pivot: [184, 39],
++      at: [34, -71],
++      clip: 'M4 53 L38 29 Q60 25 90 36 Q105 49 131 37 Q163 23 182 35 L174 41 L165 49 L117 65 H7 Z',
++      swing: 2.8,
++      flutter: 3.5,
++      delay: 0.21,
++      behind: true,
++    },
++    // Far fist.
++    {
++      frame: 'foot0',
++      pivot: [205, 72],
++      at: [55, -38],
++      clip: 'M198 84 L208 68 L218 68 L232 53 L251 58 V87 L213 105 Z',
++      guard: 72,
++      swing: -16,
++      delay: -0.04,
++      behind: true,
++    },
++    // Hip under the belt, visible as one thigh passes the other.
++    {
++      frame: 'foot0',
++      pivot: [187, 118],
++      at: [8, -3],
++      clip: 'M162 120 Q169 107 180 105 L198 109 Q207 120 188 130 Q163 137 162 120 Z',
++    },
++    // Back hem hangs from the belt. A separate panel keeps the blue fabric
++    // intact when the hilt swings forward to the guard stance.
++    {
++      frame: 'leap0',
++      pivot: [160, 119],
++      at: [11, -16],
++      clip: 'M55 192 L62 156 L99 132 L117 133 L132 119 L146 115 L157 114 L168 121 Q154 126 145 145 L136 159 Q111 168 106 200 L77 195 Z',
++      angle: 35,
++      guard: -16,
++      swing: 3.2,
++      flutter: 2.5,
++      delay: 0.11,
++    },
++    // Head and cuirass.
++    {
++      frame: 'foot0',
++      pivot: [150, 110],
++      at: [0, 0],
++      clip: 'M171 0 H249 V47 L221 61 L218 74 L208 78 L186 96 L182 104 L167 101 L155 95 L147 88 L153 71 L165 55 L174 41 L180 35 L171 24 Z',
++    },
++    {
++      frame: 'foot0',
++      pivot: [175, 54],
++      at: [25, -56],
++      clip: 'M111 84 L121 67 L150 51 L164 50 Q174 32 191 44 Q201 50 196 64 L191 68 L182 65 L174 66 Q167 73 151 72 L125 92 Q116 93 111 84 Z',
++      swing: 7,
++      stabilize: 0.9,
++      guard: -38,
++      lift: 36,
++      flutter: 1.3,
++      delay: 0.03,
++    },
++    // Rotate about the wrist to lead with the point when returning to guard.
++    {
++      frame: 'leap0',
++      parent: 6,
++      pivot: [126, 103],
++      at: [-55, 33],
++      clip: 'M0 161 L10 124 L88 98 L124 90 L131 107 Q130 117 122 118 L128 125 L105 138 L96 135 L47 162 Z',
++      angle: -16,
++      guard: -82,
++      lift: -35,
++      stabilize: 0.1,
++      swing: -3,
++      delay: 0.16,
++    },
++  ],
++}
+diff --git a/tests/running.test.ts b/tests/running.test.ts
+new file mode 100644
+index 0000000..313aed0
+--- /dev/null
++++ b/tests/running.test.ts
+@@ -0,0 +1,347 @@
++import assert from 'node:assert/strict'
++import test from 'node:test'
++import { Combat, type Hero, type HeroStyle } from '../src/combat'
++import { Session } from '../src/game/session'
++import { MatchLink } from '../src/party/link'
++import { packInput } from '../src/party/trial'
++import { Profile } from '../src/progression/profile'
++import { Gait } from '../src/art/run/gait'
++import { pack } from '../src/art/run/sheet'
++import { DENSITY, STANCE, STRIDE, fullStride, skeleton } from '../src/art/run/kinematics'
++import type { Point, Joint, Rig } from '../src/art/run/rig'
++import { wind } from '../src/art/run/wind'
++import { frost } from '../src/art/run/frost'
++import { thunder } from '../src/art/run/thunder'
++import { astral } from '../src/art/run/astral'
++import sword from '../public/art/hero/hero.json'
++import ice from '../public/art/frost/frost.json'
++import storm from '../public/art/thunder/thunder.json'
++import stars from '../public/art/astral/astral.json'
++
++const rigs: Record<HeroStyle, Rig> = { wind, frost, thunder, astral }
++const atlases = { wind: sword, frost: ice, thunder: storm, astral: stars }
++
++function project({ x, y, cut, scale, angle }: Joint, p: Point): Point {
++  const dx = (p[0] - cut.pivot[0]) * scale,
++    dy = (p[1] - cut.pivot[1]) * scale
++  return [x + Math.cos(angle) * dx - Math.sin(angle) * dy, y + Math.sin(angle) * dx + Math.cos(angle) * dy]
++}
++
++function setup(style: HeroStyle = 'wind') {
++  const room = new Combat({ style, x: 2500, y: 1900, width: 5000, minY: 0, maxY: 4000 })
++  const h = room.hero
++  const gait = new Gait(h, room.tick, rigs[style])
++  const step = (x: number, y = 0, ratio = 1) => {
++    room.step({ x, y })
++    return gait.advance(h, room.tick, ratio)
++  }
++  return { room, h, gait, step }
++}
++
++test('running joints have a source, a stable layer order and anchored ankles throughout a stride', () => {
++  for (const style of Object.keys(rigs) as HeroStyle[]) {
++    const r = rigs[style]
++    const parts = [...r.layers, r.thigh, r.shin, r.foot]
++    for (const part of parts) {
++      assert.ok(part.frame in atlases[style].frames, style + ' missing ' + part.frame)
++      assert.ok(part.clip.startsWith('M') && part.clip.endsWith('Z'))
++    }
++    r.layers.forEach((layer, i) => {
++      if (layer.parent === undefined) return
++      assert.ok(layer.parent < i)
++      if (layer.behind) assert.ok(r.layers[layer.parent].behind)
++    })
++    let lastY = 0
++    for (let i = 0; i <= 60; i++) {
++      const phase = (i % 60) / 60,
++        joints = skeleton(r, fullStride(phase))
++      assert.equal(joints.length, r.layers.length + 6)
++      for (const j of joints) {
++        assert.ok(Number.isFinite(j.x + j.y + j.angle))
++        assert.ok(j.scale >= 1 && j.scale < 1.04, style + ' overextended at ' + phase)
++      }
++      for (const far of [false, true]) {
++        const part = (cut: Joint['cut']) => joints.find((j) => j.far === far && j.cut === cut)!
++        const ankle = part(r.foot),
++          knee = part(r.shin),
++          hip = part(r.thigh)
++        const [ax, ay] = project(knee, r.shin.end),
++          [kx, ky] = project(hip, r.thigh.end)
++        assert.ok(Math.hypot(ax - ankle.x, ay - ankle.y) < 1e-6)
++        assert.ok(Math.hypot(kx - knee.x, ky - knee.y) < 1e-6)
++        const toe = project(ankle, r.foot.toe)[1]
++        assert.ok(toe < 0.001, style + ' toe under floor at ' + phase)
++        if ((phase + (far ? 0.5 : 0)) % 1 <= STANCE) assert.ok(Math.abs(toe) < 0.001)
++        if (!far) {
++          if (i) assert.ok(Math.abs(lastY - hip.y) < 0.9, 'a sudden hip jump')
++          lastY = hip.y
++        }
++      }
++    }
++  }
++})
++
++test('grounded boots stay on one spot across equipment speeds, mirroring, lanes and viewport scales', () => {
++  for (const style of Object.keys(rigs) as HeroStyle[]) {
++    for (const [x, y, ratio, speed] of [
++      [1, 0, 1, 1],
++      [-1, 0, 1.26, 1.195],
++      [0.3, 0, 0.94, 1],
++      [0, 1, 1, 1],
++      [-0.8, -0.6, 1.12, 1],
++    ]) {
++      const { step, gait, h, room } = setup(style)
++      room.setStats({ speed })
++      const rig = rigs[style]
++      let previous: Point | undefined
++      let contacts = 0,
++        samples = 0
++      for (let i = 0; i < 136; i++) {
++        const stepEvent = step(x, y, ratio)
++        const phase = gait.phase % 0.5
++        if (stepEvent) {
++          contacts++
++          assert.ok(phase < 0.08)
++        }
++        if (phase > STANCE || i < 6) {
++          previous = undefined
++          continue
++        }
++        const ankle = skeleton(rig, gait).find((j) => j.cut === rig.foot && j.far === gait.phase >= 0.5)!
++        const [ax, ay] = project(ankle, rig.foot.toe)
++        const current: Point = [h.x + (ax * gait.facing * ratio) / DENSITY, h.y + ay / (DENSITY * ratio)]
++        if (previous) {
++          assert.ok(
++            Math.hypot(previous[0] - current[0], previous[1] - current[1]) < 0.001,
++            style + ' support drift',
++          )
++          samples++
++        }
++        previous = current
++      }
++      assert.ok(contacts >= 3 && samples >= 50)
++    }
++  }
++})
++
++test('cadence follows travel, hit stop and walls hold the clock, combat always takes priority', () => {
++  const { room, h, gait, step } = setup()
++  const start = h.x
++  for (let i = 0; i < 20; i++) step(1)
++  assert.ok(Math.abs(gait.phase - ((h.x - start) * DENSITY) / STRIDE) < 1e-6)
++  const phase = gait.phase
++  room.hitstop = 6
++  for (let i = 0; i < 6; i++) assert.equal(step(1), undefined)
++  assert.equal(gait.phase, phase)
++  room.step({ attack: true })
++  assert.equal(gait.advance(h, room.tick, 1), undefined)
++  assert.equal(h.motion, 'slash1')
++  assert.equal(gait.weight, 0)
++  const wall = new Combat({ width: 700, x: 625 })
++  const stopped = new Gait(wall.hero, 0, wind)
++  for (let i = 0; i < 75; i++) {
++    wall.step({ x: 1 })
++    const contact = stopped.advance(wall.hero, wall.tick, 1)
++    if (i > 10) {
++      assert.equal(contact, undefined)
++      assert.equal(stopped.weight, 0)
++    }
++  }
++  wall.step({ x: -1 })
++  stopped.advance(wall.hero, wall.tick, 1)
++  assert.ok(stopped.weight > 0)
++  assert.equal(stopped.facing, -1)
++})
++
++test('backsteps keep facing the opponent and turns settle without latching the previous stride', () => {
++  const h: Pick<Hero, 'x' | 'y' | 'z' | 'dir' | 'motion'> = { x: 600, y: 540, z: 0, dir: 1, motion: 'run' }
++  const gait = new Gait(h, 0, wind)
++  let prev = STANCE
++  for (let i = 1; i <= 20; i++) {
++    h.x -= 7.25
++    gait.advance(h, i, 1)
++    assert.equal(gait.facing, 1)
++    assert.ok((prev - gait.phase + 1) % 1 < 0.06)
++    prev = gait.phase
++  }
++  h.dir = -1
++  for (let i = 21; i <= 30; i++) {
++    h.x -= 7.25
++    gait.advance(h, i, 1)
++  }
++  assert.equal(gait.facing, -1)
++  assert.equal(gait.turn, 0)
++  h.motion = 'idle'
++  for (let i = 31; i <= 36; i++) assert.equal(gait.advance(h, i, 1), undefined)
++  assert.equal(gait.weight, 0)
++  h.motion = 'run'
++  h.x += 7.25
++  h.dir = 1
++  gait.advance(h, 37, 1)
++  assert.ok(gait.phase < 0.04 && gait.weight < 0.25)
++})
++
++test('releasing after a one- or two-tick turn completes the pivot before guard', () => {
++  for (const taps of [1, 2]) {
++    const { gait, h, step } = setup()
++    for (let i = 0; i < 24; i++) step(1)
++    for (let i = 0; i < taps; i++) step(-1)
++    assert.equal(h.dir, -1)
++    for (let i = 0; i < 3; i++) assert.equal(step(0), undefined)
++    assert.ok(gait.weight > 0)
++    assert.equal(gait.facing, h.dir)
++    for (let i = 0; i < 3; i++) step(0)
++    assert.equal(gait.weight, 0)
++    assert.equal(gait.turn, 0)
++  }
++})
++
++test('a nearly vertical stick with horizontal noise never alternates between forward and reverse', () => {
++  const { gait, step } = setup()
++  const footfalls: number[] = []
++  let previous = 0
++  for (let tick = 1; tick <= 100; tick++) {
++    if (step(tick % 2 ? 0.01 : -0.01, 1)) footfalls.push(tick)
++    assert.ok(gait.depth > 160)
++    assert.ok((gait.phase - previous + 1) % 1 < 0.05)
++    previous = gait.phase
++  }
++  assert.ok(footfalls.length >= 6)
++  for (let i = 1; i < footfalls.length; i++) assert.ok(footfalls[i] - footfalls[i - 1] <= 15)
++})
++
++test('cached cutouts have valid masks, enough separation and correct pivots after packing', () => {
++  for (const style of Object.keys(rigs) as HeroStyle[]) {
++    const rig = rigs[style]
++    const frames: Record<string, { frame: { w: number; h: number } }> = atlases[style].frames
++    const joints = skeleton(rig, fullStride(0))
++    const { width, height, cells } = pack(joints)
++    assert.ok(width * height < 512 * 512)
++    assert.equal(cells.length, joints.length)
++    for (const [i, c] of cells.entries()) {
++      assert.equal(c.cut, joints[c.index].cut)
++      const { w, h } = frames[c.cut.frame].frame
++      assert.ok(c.left >= 0 && c.top >= 0 && c.left + c.width <= w && c.top + c.height <= h)
++      const [px, py] = c.cut.pivot
++      assert.ok(px >= 0 && px < w && py >= 0 && py < h)
++      assert.match(c.cut.clip, /^[MLQCZHV0-9 .,\-]+$/)
++      assert.ok(
++        c.x >= 2 &&
++          c.y >= 2 &&
++          c.width > 0 &&
++          c.height > 0 &&
++          c.x + c.width < width &&
++          c.y + c.height < height,
++      )
++      for (const b of cells.slice(0, i)) {
++        assert.ok(
++          c.x + c.width + 2 <= b.x ||
++            b.x + b.width + 2 <= c.x ||
++            c.y + c.height + 2 <= b.y ||
++            b.y + b.height + 2 <= c.y,
++        )
++      }
++    }
++  }
++})
++
++test('network catch-up samples the entire path, even when the final displacement is zero', () => {
++  for (const duel of [false, true]) {
++    for (const stop of [false, true]) {
++      // Replay the same frames through MatchLink, once separately and once
++      // with 12 at a time. No socket or wall clock is involved.
++      function replay(batch: boolean) {
++        const frames: { index: number; a: number; b: number }[] = []
++        const link: MatchLink = Object.assign(Object.create(MatchLink.prototype), { frames, completed: true })
++        const s = new Session(new Profile())
++        if (duel) {
++          assert.ok(s.startDuel({ mode: 'online', style: 'thunder', opponent: 'wind', link, seed: 13 }))
++        } else assert.ok(s.startTrial('online', 'thunder', 13, 0, link, 'wind'))
++        const game = (s.duel ?? s.trial)!
++        const gait = new Gait(s.player, s.combat.tick, thunder)
++        const sample = () => gait.advance(s.player, s.combat.tick, 1)
++        const play = () => s.step({}, {}, sample)
++        const push = (x: number) =>
++          frames.push({ index: game.frame + frames.length, a: packInput({ x }), b: 0 })
++        for (let i = 0; i < game.delay; i++) {
++          push(0)
++          play()
++        }
++        assert.equal(game.phase, 'combat')
++        for (let i = 0; i < 24; i++) {
++          push(1)
++          play()
++        }
++        const before = s.player.x
++        for (let i = 0; i < 12; i++) {
++          push(stop ? (i < 11 ? 1 : 0) : i < 6 ? 1 : -1)
++          if (!batch) play()
++        }
++        if (batch) {
++          push(0)
++          push(0)
++          play()
++          assert.equal(frames.length, 2)
++        }
++        assert.equal(gait.weight, stop ? 5 / 6 : 1)
++        if (!stop && !duel) assert.ok(Math.abs(s.player.x - before) < 1e-5)
++        return { gait, checksum: game.checksum() }
++      }
++      assert.deepEqual(replay(true), replay(false))
++    }
++  }
++})
++
++test('the first foot plants through acceleration and the rolling toe stays level on a stop', () => {
++  for (const style of Object.keys(rigs) as HeroStyle[]) {
++    const rig = rigs[style]
++    const { step, h, gait } = setup(style)
++    let planted: Point | undefined
++    let contacts = 0
++    for (let i = 1; i <= 240; i++) {
++      if (step(0.66 + 0.32 * Math.sin(0.12 * i))) contacts++
++      if (gait.phase % 0.5 > STANCE) {
++        planted = undefined
++        continue
++      }
++      const foot = skeleton(rig, gait).find((j) => j.cut === rig.foot && j.far === gait.phase >= 0.5)!
++      const [x, y] = project(foot, rig.foot.toe)
++      const toe: Point = [h.x + x / DENSITY, h.y + y / DENSITY]
++      if (planted) assert.ok(Math.hypot(toe[0] - planted[0], toe[1] - planted[1]) < 0.001)
++      planted = toe
++    }
++    assert.ok(contacts > 8)
++    const stop = setup(style)
++    for (let i = 0; i < 20 && stop.gait.phase < 0.32; i++) stop.step(1)
++    assert.ok(stop.gait.phase > 0.32 && stop.gait.phase < STANCE)
++    for (let i = 0; i < 5; i++) {
++      stop.step(0)
++      const planted = skeleton(rig, stop.gait).find((j) => j.cut === rig.foot && !j.far)!
++      assert.ok(Math.abs(project(planted, rig.foot.toe)[1]) < 0.001)
++    }
++  }
++})
++
++test('blade tips stay clear of the floor during starts, diagonal runs and pivots', () => {
++  for (const [rig, layer, tip] of [
++    [wind, 7, [1, 159]],
++    [frost, 11, [0.5, 150]],
++  ] as const) {
++    for (const [span, depth] of [
++      [STRIDE, 0],
++      [210, 165],
++      [0, 176],
++      [135, -192],
++    ]) {
++      for (let i = 0; i < 24; i++) {
++        for (let w = 1; w <= 6; w++) {
++          for (const turn of [0, 1 / 3, 2 / 3, 0.75, 1]) {
++            const pose = skeleton(rig, { phase: i / 24, span, depth, weight: w / 6, effort: 1, turn })
++            const blade = pose.find((j) => j.cut === rig.layers[layer])!
++            assert.ok(project(blade, tip)[1] < -2)
++          }
++        }
++      }
++    }
++  }
++})

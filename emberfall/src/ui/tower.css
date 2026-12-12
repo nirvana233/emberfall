@@ -1,0 +1,507 @@
+/* Floors, constellations and saved climbs */
+.chapters .tower-tab {
+  color: #efd0ff;
+  text-shadow: 0 1px 8px #9265dc;
+}
+.chapters button:hover {
+  color: #fff4bd;
+}
+.tower-entry {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 37% 1fr;
+  gap: 26px;
+}
+.tower-poster {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  padding: 19px 35px;
+  border-color: #b69364;
+}
+.tower-poster:before {
+  position: absolute;
+  inset: 4px;
+  content: '';
+  background:
+    linear-gradient(#1310261f 0%, #15173754 31%, #0d1429f7 69%, #10172b),
+    var(--sky) center top/auto 101%;
+  z-index: -1;
+}
+.tower-poster img {
+  width: 194px;
+  height: 194px;
+  margin-top: -9px;
+  filter: drop-shadow(0 4px 10px #070512) drop-shadow(0 0 20px #a770fc78);
+  animation: starglow 3s ease-in-out alternate infinite;
+}
+@keyframes starglow {
+  to {
+    transform: translateY(-5px);
+    filter: drop-shadow(0 4px 12px #090915) drop-shadow(0 1px 19px #85e3ffc7);
+  }
+}
+.tower-poster h3 {
+  font: 37px/1 var(--brush);
+  color: #ffe39b;
+  letter-spacing: 2px;
+  text-shadow: var(--shadow);
+}
+.tower-poster p {
+  line-height: 1.8;
+  text-align: center;
+  color: #e5dff8;
+  font-size: 16px;
+}
+.tower-poster .rule {
+  width: 100%;
+  margin: 5px auto;
+}
+.tower-poster span,
+.tower-info {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #d0d9eb;
+}
+.tower-poster b {
+  font: 18px var(--display);
+  color: #ffe7a5;
+}
+.tower-journey {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+.tower-info {
+  font-size: 17px;
+  padding: 1px;
+}
+.tower-info b {
+  color: #fadd99;
+}
+.sky-strip {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 5px;
+  flex: 1;
+  border: 1px solid #bb9569;
+  background: var(--sky) center 30% / cover;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 0 19px;
+  box-shadow:
+    0 1px 1px 1px #0c0a14,
+    inset 0 0 0 2px #2a2020;
+  text-shadow: var(--shadow);
+}
+.sky-strip:before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #151425eb, #12102975 44%, #21182d16 60%, #151224af 84%, #131526bd);
+}
+.sky-strip > span {
+  color: #fff2ca;
+  width: 76px;
+  font: 15px var(--font);
+}
+.sky-strip > span b {
+  font: 20px var(--display);
+  letter-spacing: 1px;
+}
+.sky-strip h3 {
+  font: 31px var(--brush);
+  color: #fff9de;
+}
+.sky-strip > div {
+  margin-left: auto;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff0c9;
+}
+.sky-strip img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px #000);
+}
+.tower-journey > p {
+  font-size: 16px;
+  line-height: 1.7;
+  color: #ccd6e6;
+}
+.tower-journey .stage-actions {
+  margin: 0 0 5px;
+}
+.blessing-choice,
+.boon-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.blessing-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #f1dfb2;
+  width: 100%;
+  padding: 0 8px;
+}
+.blessing-top b {
+  color: #92edbc;
+}
+.blessing-deck {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 21px;
+  min-height: 0;
+}
+.blessing-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 17px 20px;
+  text-shadow: var(--soft);
+  border-color: #a58859;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    transform 0.15s,
+    border-color 0.15s,
+    filter 0.15s;
+}
+.blessing-card:before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 4px;
+  z-index: -1;
+  background: radial-gradient(ellipse 73% 75% at 50% 18%, var(--tint), transparent);
+  opacity: 0.22;
+}
+.blessing-card:hover,
+.blessing-card:focus-visible {
+  border-color: var(--tint);
+  transform: translateY(-4px);
+  filter: brightness(1.14);
+}
+.blessing-card:hover:before,
+.blessing-card:focus-visible:before {
+  opacity: 0.38;
+}
+.seal-orbit {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  flex: none;
+}
+.seal-orbit:before,
+.seal-orbit:after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid var(--tint);
+  opacity: 0.45;
+  inset: 8px;
+  z-index: -1;
+}
+.seal-orbit:after {
+  border-style: dashed;
+  opacity: 0.26;
+  inset: 1px;
+  animation: orbit 54s linear infinite;
+}
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.seal-orbit img {
+  width: 118px;
+  height: 118px;
+  filter: drop-shadow(1px 3px 7px #100720);
+}
+.seal-text h3 {
+  font: 32px/1.35 var(--brush);
+  color: var(--tint);
+  letter-spacing: 2px;
+}
+.seal-text b {
+  display: block;
+  font: 15px var(--display);
+  color: var(--gold);
+  margin: 4px 0 10px;
+}
+.seal-text p {
+  font: 17px/1.65 var(--font);
+  color: #e0e5ef;
+}
+.choose-seal {
+  margin-top: auto;
+  text-align: center;
+  border-top: 1px solid #e2c78857;
+  padding-top: 10px;
+  width: 80%;
+  font-size: 18px;
+  letter-spacing: 1px;
+  color: #ffe7a6;
+}
+.choose-seal svg {
+  width: 13px;
+  margin-left: 5px;
+}
+.blessing-choice footer,
+.boon-view footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #d2dcee;
+  font-size: 16px;
+}
+.blessing-choice footer .push,
+.boon-view footer .push {
+  min-width: 148px;
+}
+.boon-list {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+}
+.boon-list > .inset {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 1px 11px;
+}
+.boon-list img {
+  width: 56px;
+  height: 56px;
+}
+.boon-list h3 {
+  font-size: 17px;
+}
+.boon-list p {
+  font-size: 14px;
+  color: #cfd8e5;
+  line-height: 1.45;
+}
+.empty-boon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 25px;
+  grid-area: 1 / 1 / -1 / -1;
+  font-size: 20px;
+}
+.empty-boon img {
+  width: 173px;
+  height: 173px;
+}
+.spire-result .poster:before {
+  background-image:
+    linear-gradient(90deg, transparent, #151b29), linear-gradient(0deg, #151b29 2%, transparent 50%),
+    var(--sky);
+}
+.poster > .winner-medal {
+  width: 126px;
+  height: 126px;
+  bottom: 9px;
+  left: 12px;
+}
+.tower .utilities {
+  display: none;
+}
+.tower-status {
+  position: absolute;
+  bottom: 27px;
+  left: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-shadow: var(--shadow);
+  align-items: flex-start;
+}
+.tower-status span {
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffe9b3;
+}
+.tower-status span img {
+  height: 42px;
+}
+.tower-status > div {
+  display: flex;
+}
+.tower-status > div img {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(1px 2px 2px #131424);
+}
+.tower-status p {
+  font-size: 15px;
+  margin: 0;
+  color: #f2e8ff;
+  letter-spacing: 1px;
+}
+.tower-status:hover {
+  filter: brightness(1.35);
+}
+.touch .tower-status {
+  top: 151px;
+  left: 32px;
+  bottom: auto;
+}
+.portrait .tower-status {
+  top: auto;
+  bottom: 29px;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  white-space: nowrap;
+}
+.portrait .tower-status span {
+  font-size: 23px;
+}
+.portrait .tower-status p {
+  font-size: 19px;
+}
+.portrait .tower-status > div img {
+  width: 53px;
+  height: 53px;
+}
+.portrait.short-phone .tower-status {
+  bottom: 9px;
+  flex-direction: row;
+}
+.portrait.short-phone .tower-status > div img {
+  width: 39px;
+  height: 39px;
+}
+.portrait .tower-entry {
+  grid-template-columns: 1fr;
+  grid-template-rows: 310px 1fr;
+  gap: 26px;
+}
+.portrait .tower-poster {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 6px 19px;
+  padding: 16px;
+}
+.portrait .tower-poster img {
+  width: 232px;
+  height: 232px;
+  grid-row: 1 / span 6;
+}
+.portrait .tower-poster h3 {
+  text-align: center;
+}
+.portrait .tower-poster:before {
+  background:
+    linear-gradient(115deg, #15122541, #0c1129c9 48%, #0c1129f5),
+    var(--sky) center 7% / cover;
+}
+.portrait .tower-poster span,
+.portrait .tower-poster p,
+.portrait .tower-journey p,
+.portrait .tower-info {
+  font-size: 21px;
+}
+.portrait .sky-strip h3 {
+  font-size: 39px;
+}
+.portrait .sky-strip span {
+  width: 126px;
+}
+.portrait .sky-strip span,
+.portrait .sky-strip span b {
+  font-size: 24px;
+}
+.portrait .sky-strip img {
+  width: 61px;
+  height: 61px;
+}
+.portrait .blessing-deck {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+.portrait .blessing-card {
+  display: grid;
+  grid-template-columns: 192px 1fr;
+  gap: 7px 18px;
+  padding: 18px;
+}
+.portrait .blessing-card:before {
+  background: radial-gradient(ellipse at 20% 35%, var(--tint), transparent 80%);
+}
+.portrait .seal-orbit {
+  grid-row: 1 / span 2;
+  width: 188px;
+  height: 188px;
+}
+.portrait .seal-orbit img {
+  width: 151px;
+  height: 151px;
+}
+.portrait .seal-text h3 {
+  font-size: 41px;
+}
+.portrait .seal-text b {
+  font-size: 22px;
+}
+.portrait .seal-text p {
+  font-size: 22px;
+}
+.portrait .choose-seal {
+  margin: 0 auto;
+  font-size: 23px;
+}
+.portrait .blessing-top {
+  font-size: 20px;
+}
+.portrait .blessing-choice footer,
+.portrait .boon-view footer {
+  font-size: 20px;
+  gap: 25px;
+}
+.portrait .boon-list {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+.portrait .boon-list h3 {
+  font-size: 21px;
+}
+.portrait .boon-list p {
+  font-size: 18px;
+}
+.portrait .boon-list img {
+  width: 64px;
+  height: 64px;
+}

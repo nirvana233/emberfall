@@ -1,0 +1,19 @@
+{
+  "name": "emberfall-running-comparison",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "烬刃 · 跑步动作对比录制工具",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "setup": "node setup.mjs",
+    "record": "node record.mjs",
+    "verify": "node verify.mjs final"
+  },
+  "dependencies": {
+    "playwright": "1.66.0",
+    "sharp": "0.35.6"
+  }
+}

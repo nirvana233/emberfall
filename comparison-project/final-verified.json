@@ -1,0 +1,200 @@
+{
+  "file": "Emberfall-Running-final.mp4",
+  "sha256": "c367a1b2e84468a364e87ad4dc453111906a5e12290711e04165f4236b96ecbb",
+  "bytes": 42954615,
+  "metadata": {
+    "codec_name": "h264",
+    "width": 1920,
+    "height": 1080,
+    "pix_fmt": "yuv420p",
+    "avg_frame_rate": "60/1",
+    "duration": "28.000000",
+    "nb_frames": "1680"
+  },
+  "chapters": [
+    {
+      "start_time": "0.000000",
+      "end_time": "3.800000",
+      "tags": {
+        "title": "苍岚 · 原速"
+      }
+    },
+    {
+      "start_time": "3.800000",
+      "end_time": "7.000000",
+      "tags": {
+        "title": "苍岚 · 慢放特写"
+      }
+    },
+    {
+      "start_time": "7.000000",
+      "end_time": "10.800000",
+      "tags": {
+        "title": "霜翎 · 原速"
+      }
+    },
+    {
+      "start_time": "10.800000",
+      "end_time": "14.000000",
+      "tags": {
+        "title": "霜翎 · 慢放特写"
+      }
+    },
+    {
+      "start_time": "14.000000",
+      "end_time": "17.800000",
+      "tags": {
+        "title": "曜鸣 · 原速"
+      }
+    },
+    {
+      "start_time": "17.800000",
+      "end_time": "21.000000",
+      "tags": {
+        "title": "曜鸣 · 慢放特写"
+      }
+    },
+    {
+      "start_time": "21.000000",
+      "end_time": "24.800000",
+      "tags": {
+        "title": "绯璃 · 原速"
+      }
+    },
+    {
+      "start_time": "24.800000",
+      "end_time": "28.000000",
+      "tags": {
+        "title": "绯璃 · 慢放特写"
+      }
+    }
+  ],
+  "snap": [
+    {
+      "style": "wind",
+      "old": "index-CKxk0sHe.js",
+      "new": "index-H0bJPqyF.js",
+      "maxD": 0,
+      "cam": 0
+    },
+    {
+      "style": "frost",
+      "old": "index-CKxk0sHe.js",
+      "new": "index-H0bJPqyF.js",
+      "maxD": 0,
+      "cam": 0
+    },
+    {
+      "style": "thunder",
+      "old": "index-CKxk0sHe.js",
+      "new": "index-H0bJPqyF.js",
+      "maxD": 0,
+      "cam": 0
+    },
+    {
+      "style": "astral",
+      "old": "index-CKxk0sHe.js",
+      "new": "index-H0bJPqyF.js",
+      "maxD": 0,
+      "cam": 0
+    }
+  ],
+  "tests": [
+    {
+      "style": "wind",
+      "f": 40,
+      "frame": 40,
+      "slow": false,
+      "lumaMSE": [
+        5.69,
+        5.35,
+        910.03,
+        906.35
+      ]
+    },
+    {
+      "style": "wind",
+      "f": 84,
+      "frame": 316,
+      "slow": true,
+      "lumaMSE": [
+        4.46,
+        4.62,
+        4642.15,
+        4669.53
+      ]
+    },
+    {
+      "style": "frost",
+      "f": 40,
+      "frame": 460,
+      "slow": false,
+      "lumaMSE": [
+        6.09,
+        5.53,
+        838.51,
+        841.26
+      ]
+    },
+    {
+      "style": "frost",
+      "f": 84,
+      "frame": 736,
+      "slow": true,
+      "lumaMSE": [
+        5.49,
+        5,
+        3275.48,
+        3273.07
+      ]
+    },
+    {
+      "style": "thunder",
+      "f": 40,
+      "frame": 880,
+      "slow": false,
+      "lumaMSE": [
+        5.56,
+        5.44,
+        880.75,
+        877.59
+      ]
+    },
+    {
+      "style": "thunder",
+      "f": 84,
+      "frame": 1156,
+      "slow": true,
+      "lumaMSE": [
+        4.73,
+        4.91,
+        2612.68,
+        2582.09
+      ]
+    },
+    {
+      "style": "astral",
+      "f": 40,
+      "frame": 1300,
+      "slow": false,
+      "lumaMSE": [
+        5.91,
+        5.68,
+        682.07,
+        683.74
+      ]
+    },
+    {
+      "style": "astral",
+      "f": 84,
+      "frame": 1576,
+      "slow": true,
+      "lumaMSE": [
+        4.92,
+        5.01,
+        3451.57,
+        3449.53
+      ]
+    }
+  ]
+}

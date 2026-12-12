@@ -1,0 +1,53 @@
+﻿烬刃 · 苍穹遗迹
+跑步动画修复版 · 完整交付包    2026-12-12
+
+请先完整解压一次。游戏、源码、服务器、原稿和视频都已经放在各自目录中。
+
+旧版玩家可先在旧版设置中导出存档，再到新版设置里导入。
+
+快速启动
+
+  离线游玩    双击本目录的 Emberfall.html，建议使用桌面版 Chrome 或 Edge。
+  跑步对比    打开 media/Emberfall-Running.mp4，28 秒，左侧修改前，右侧修改后。
+              按顺序从第 0、7、14、21 秒看苍岚、霜翎、曜鸣和绯璃。
+  实机演示    打开 media/Emberfall.mp4，49.6 秒。轻量版为 media/Emberfall-small.mp4。
+  组队联机    阅读 Emberfall-server/开始游戏.txt。安装 Node.js 22.12 或新版后，
+              Windows 可双击 Emberfall-server/启动联机.cmd。
+              其他系统可在 Emberfall-server 目录中执行 node party.cjs。
+              浏览器打开 http://localhost:3000/ 。
+
+游戏操作
+
+  开战前按 N 选人。方向键移动，长按 X 连击，C 跳跃，空格闪避。
+  A、S、D、F、G、H 依次出招，能量满后可发动 H 奥义。
+  按 Y 进竞技场练习连招，O 进双人试炼，M 看地图，Esc 进设置。
+  进度保存在本机浏览器。更换网址或电脑前，从游戏设置里导出存档。
+
+物料目录
+
+  Emberfall.html                 单文件离线游戏
+  emberfall/                     完整游戏工程，含前端、服务端、资源、测试和构建工具
+  emberfall/README.md            操作手册、项目结构、开发和部署说明
+  emberfall/public/art/          游戏实际使用的图集、图标、场景和特效
+  emberfall/public/sound/        十二首配乐和四组音效
+  emberfall/tools/audio/         乐谱、音效合成器及音频重建说明
+  artwork/                       174 张 PNG 原稿、三套字体及许可文件
+  artwork/README.md              图集重建与美术修改指南
+  Emberfall-server/              可独立运行的网页及联机房间服务
+  media/                         两版实机演示、跑步对比、落脚特写、实机截图与镜头总览
+  video-project/                 七段视频素材、独立音效分轨、时间线与制作脚本
+  video-project/README.md        拼接、混音、重录和校验方法
+  comparison-project/            跑步对比的录制工具、旧版入口、测量脚本和数据
+  emberfall/src/art/run/         四名角色的关节绑定与步态计算
+  Emberfall-Running.patch        从上个版本源码到本次修复版的独立补丁
+  Verification.md                游戏验收记录和测试范围
+  SHA256SUMS.txt                 包内各文件的校验值，不包含此清单自身
+
+开发和重建
+
+  本包已经包含全部修复，不需要额外打补丁。
+  进入 emberfall 目录，先运行 npm ci，再运行 npm run dev。
+  重新打包美术时请保持 emberfall 和 artwork 目录并列。
+  项目依赖由 package-lock.json 锁定，开发时按需安装，无需解压第二个包。
+  说明中提及的独立源码、服务器和原稿 ZIP 在本包中已展开为相应目录。
+  所有 .md 文件都可以用文本编辑器阅读。

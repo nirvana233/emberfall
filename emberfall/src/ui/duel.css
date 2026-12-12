@@ -1,0 +1,706 @@
+/* The sixth shortcut stays out of the skill bar's brass ornament. */
+#app:not(.touch) .utilities {
+  gap: 6px;
+  left: 22px;
+}
+#app:not(.touch) .shortcut {
+  min-width: 51px;
+  padding: 0 1px;
+}
+#app:not(.touch) .shortcut img {
+  width: 49px;
+  height: 49px;
+}
+.main-choices {
+  gap: 9px 12px;
+}
+.main-choices .push {
+  height: 45px;
+}
+.duel-lobby {
+  grid-template-rows: 184px 1fr 48px;
+  gap: 12px;
+}
+.trial-hero.versus {
+  background:
+    linear-gradient(90deg, #661f18a8, #29122439 23%, #1b1425cd 44% 56%, #391a2926 77%, #172e5db0),
+    url('/art/places/arena.webp') center 31% / cover;
+}
+#app:not(.portrait) .trial-hero > img {
+  top: -7%;
+  height: 214%;
+}
+.versus .trial-title h3 {
+  font-size: 49px;
+}
+.versus .trial-title div {
+  font-size: 26px;
+  letter-spacing: 4px;
+  color: #fff1b8;
+  text-shadow: var(--shadow);
+}
+.versus .trial-title p {
+  color: #fff3d7;
+  text-shadow: var(--soft);
+}
+.versus .trial-title em {
+  font: italic 31px/1 var(--display);
+  color: #ffb450;
+  margin: 0 15px;
+  text-shadow: 0 3px 2px #5a0f19;
+}
+.versus .player-side {
+  left: 20px;
+  right: auto;
+  background: linear-gradient(#8c492e, #371419);
+  border-color: #ffc57e;
+  color: #ffedbd;
+}
+.arena-footer,
+.rival-grades,
+.duel-award {
+  display: flex;
+  align-items: center;
+}
+.arena-footer {
+  justify-content: space-between;
+  gap: 13px;
+  padding: 0 3px;
+  font-size: 16px;
+  color: #d2dfec;
+}
+.arena-footer p {
+  margin-right: auto;
+}
+.arena-footer .push {
+  height: 45px;
+  min-width: 176px;
+}
+.arena-footer img {
+  width: 34px;
+  height: 34px;
+}
+.rival-grades {
+  gap: 10px;
+  width: 100%;
+}
+.rival-grades button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  justify-content: center;
+  background: linear-gradient(#212b3d, #111827);
+  border-radius: 5px;
+  border: 1px solid #927450;
+  box-shadow: 0 0 0 2px #0e121d;
+  flex: 1;
+  height: 69px;
+  font-size: 17px;
+}
+.rival-grades button:hover {
+  filter: brightness(1.2);
+}
+.rival-grades button.selected {
+  background: linear-gradient(#6b462b, #291d1f);
+  border-color: #ffda7b;
+  box-shadow:
+    0 0 0 2px #311919,
+    inset 0 0 0 2px #47332c,
+    0 0 13px #ffbf3f54;
+  color: #fff4bd;
+}
+.rival-grades img {
+  width: 50px;
+  height: 50px;
+  filter: drop-shadow(0 2px 1px #180e19);
+}
+.rival-grades svg {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  color: #79ffd1;
+}
+.duel-award {
+  justify-content: center;
+  gap: 8px;
+  color: #fbd994;
+  font-size: 17px;
+}
+.duel-award > img {
+  width: 36px;
+  height: 36px;
+}
+.duel-result .results {
+  justify-content: center;
+}
+.versus-table {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px 8px;
+  font-size: 17px;
+  width: 100%;
+  color: #c6d8ed;
+  text-align: center;
+}
+.versus-table b {
+  font-family: var(--display);
+  color: #fff3d5;
+}
+.versus-table strong,
+.versus-table em {
+  display: block;
+  color: #ffdf91;
+  font-size: 20px;
+  margin-bottom: 3px;
+}
+.versus-table strong:nth-child(3) {
+  color: #87e9ff;
+}
+.versus-table em {
+  font: 22px var(--display);
+}
+.duel-result .rewards {
+  font-size: 16px;
+}
+
+/* Mirror the portrait artwork and bars, keeping the type upright. */
+.duel .area,
+.duel .utilities,
+.duel .money,
+.duel .potions,
+.duel .divider,
+.duel .level i {
+  display: none;
+}
+.duel .actions {
+  top: 119px;
+  right: 39px;
+  gap: 8px;
+  z-index: 2;
+}
+.duel .actions .mini {
+  width: 38px;
+  height: 38px;
+}
+.duel .actions .glyph {
+  width: 21px;
+  height: 21px;
+}
+.duel .status.opponent {
+  left: auto;
+  right: 23px;
+  transform: scaleX(-1);
+  transform-origin: center;
+}
+.opponent .identity,
+.opponent .level b,
+.opponent .gauge b {
+  transform: scaleX(-1);
+}
+.opponent .identity {
+  flex-direction: row-reverse;
+}
+.opponent .gauge em {
+  transform: translateX(-42%) scaleX(-1);
+}
+#opp-hp-fill {
+  background: linear-gradient(#d4617a, #fd3237 32%, #c51429 47%, #961337 72%, #fa414a);
+}
+#opp-mp-fill {
+  background: linear-gradient(#6dc1f9, #0d93fc 35%, #154fb2 83%, #53acff);
+}
+#opp-power {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #ffde79;
+  box-shadow: 0 0 5px #febe4b;
+}
+.opponent .level,
+.opponent .identity b {
+  color: #acfbff;
+}
+.round-clock {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-width: 238px;
+  gap: 6px;
+}
+.round-clock:before {
+  content: '';
+  position: absolute;
+  inset: -16px -83px -21px;
+  z-index: -1;
+  background: radial-gradient(ellipse at top, #171325fc 0%, #121827cc 40%, transparent 71%);
+}
+.round-clock > strong {
+  color: #ffedb5;
+  font-size: 17px;
+  letter-spacing: 4px;
+}
+.round-clock > span,
+.points {
+  display: flex;
+  align-items: center;
+  gap: 21px;
+}
+.points {
+  gap: 13px;
+}
+.points i {
+  width: 17px;
+  height: 17px;
+  transform: rotate(45deg);
+  border: 2px solid #efc671;
+  box-shadow: 0 0 0 2px #291817;
+  outline: 1px solid #382026;
+  background: #1c152a;
+}
+.points .scored {
+  background: linear-gradient(110deg, #fff7d5, #ffa523);
+  box-shadow:
+    0 0 0 2px #65230d,
+    0 0 16px 2px #ffb038;
+}
+#points-other .scored {
+  background: linear-gradient(110deg, #fff, #67cdfd);
+  box-shadow:
+    0 0 0 2px #0e254d,
+    0 0 16px 2px #48cdfa;
+}
+#round-time {
+  width: 85px;
+  font: 45px/1 var(--display);
+  color: var(--bright);
+}
+#round-time.urgent {
+  color: #ff975b;
+}
+.practice .points {
+  visibility: hidden;
+}
+.practice #round-time {
+  font-size: 55px;
+}
+.duel #duel-foe {
+  color: #8dedff;
+}
+.duel #duel-self {
+  color: #ffe086;
+}
+.duel .team-tag {
+  white-space: nowrap;
+}
+.duel #trial-message {
+  top: 22%;
+}
+.duel .team-hints:has(.ally-actions) {
+  left: 30px;
+}
+.duel .ally-actions img {
+  width: 40px;
+  height: 40px;
+}
+.duel .hotbar {
+  padding-left: 17px;
+  padding-right: 17px;
+}
+.duel .skill-row {
+  gap: 12px;
+}
+.drills {
+  display: flex;
+  gap: 10px;
+  position: absolute;
+  left: calc(50% + 286px);
+  bottom: 45px;
+}
+.drills button {
+  height: 49px;
+  min-width: 106px;
+  padding: 0 14px;
+  font-size: 18px;
+  text-shadow: var(--soft);
+  background: var(--metal);
+  border-radius: 5px;
+  border: 2px solid #dcb37a;
+  color: #ffe2a2;
+  box-shadow:
+    0 0 0 2px #180c10,
+    0 3px 4px #0e0812cc,
+    inset 0 0 0 2px #0c1421;
+}
+.drills kbd {
+  background: #070d1991;
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 13px;
+}
+.drills button:hover {
+  filter: brightness(1.3);
+}
+#app:not(.touch) .practice .control-legend {
+  bottom: 124px;
+}
+#app:not(.touch) .practice .drills {
+  left: auto;
+  right: 26px;
+  bottom: 36px;
+}
+.touch .drills kbd {
+  display: none;
+}
+.touch:not(.portrait) .drills {
+  left: 24px;
+  top: 226px;
+  bottom: auto;
+}
+.touch:not(.portrait) .drills button {
+  font-size: 20px;
+}
+.touch:not(.portrait) .duel .team-hints:has(.ally-actions) {
+  display: flex;
+  left: 25px;
+  top: 158px;
+  bottom: auto;
+  gap: 2px;
+}
+.touch:not(.portrait) .duel .team-hints:has(.ally-actions) > b {
+  display: none;
+}
+.touch:not(.portrait) .practice .team-hints {
+  display: flex;
+  left: 25px;
+  top: 148px;
+  bottom: auto;
+  gap: 2px;
+}
+.touch:not(.portrait) .practice.thunder .team-hints {
+  top: 164px;
+}
+
+.portrait .duel-lobby {
+  grid-template-rows: 226px 1fr 78px;
+  gap: 16px;
+}
+.portrait .duel-local {
+  padding: 17px;
+}
+.portrait .duel-lobby .trial-title h3 {
+  font-size: 48px;
+}
+.portrait .duel-lobby .trial-title em {
+  font-size: 40px;
+}
+.portrait .rival-grades {
+  gap: 15px;
+}
+.portrait .rival-grades button {
+  height: 98px;
+  font-size: 26px;
+  gap: 8px;
+}
+.portrait .rival-grades img {
+  width: 76px;
+  height: 76px;
+}
+.portrait .duel-award {
+  font-size: 22px;
+}
+.portrait .arena-footer {
+  font-size: 21px;
+  line-height: 1.6;
+  text-align: left;
+}
+.portrait .arena-footer p {
+  max-width: 303px;
+  font-size: 20px;
+}
+.portrait .arena-footer wbr {
+  display: block;
+}
+.portrait .arena-footer .push {
+  height: 70px;
+  min-width: 184px;
+  padding: 0 10px;
+  font-size: 23px;
+}
+.portrait .arena-footer img {
+  width: 48px;
+  height: 48px;
+}
+.portrait .versus-table {
+  font-size: 23px;
+  gap: 7px;
+}
+.portrait .versus-table strong,
+.portrait .versus-table em {
+  font-size: 26px;
+}
+.portrait .duel-result .poster {
+  height: 340px;
+}
+.portrait .duel-result .rewards {
+  font-size: 21px;
+}
+.portrait .duel .status {
+  transform: scale(0.98);
+  transform-origin: left top;
+  left: 16px;
+}
+.portrait .duel .status.opponent {
+  left: auto;
+  right: 16px;
+  transform-origin: center top;
+  transform: scale(-0.98, 0.98);
+}
+.portrait .duel .actions {
+  right: 24px;
+  top: 133px;
+  gap: 12px;
+}
+.portrait .duel .actions .mini {
+  width: 58px;
+  height: 58px;
+}
+.portrait .duel .actions .glyph {
+  width: 29px;
+  height: 29px;
+}
+.portrait .round-clock {
+  top: 14px;
+}
+.portrait .round-clock > strong {
+  font-size: 20px;
+}
+.portrait .round-clock > span {
+  gap: 7px;
+}
+.portrait .points {
+  flex-direction: column;
+  position: relative;
+  top: 5px;
+  width: 14px;
+}
+.portrait .points i {
+  width: 13px;
+  height: 13px;
+}
+.portrait .duel #round-time {
+  font-size: 47px;
+  width: 68px;
+}
+.portrait .duel #trial-message {
+  top: 26%;
+}
+.portrait .duel .hotbar {
+  padding: 10px 24px;
+}
+.portrait .duel .hotbar .slot {
+  width: 100px;
+  height: 100px;
+}
+.portrait .practice .drills {
+  left: auto;
+  right: 52px;
+  bottom: calc(var(--bottomH) * 0.045);
+}
+.portrait .drills button {
+  min-width: 126px;
+  height: 66px;
+  font-size: 23px;
+}
+.portrait .practice .team-hints {
+  align-items: flex-start;
+  left: 43px;
+  transform: none;
+  bottom: calc(var(--bottomH) * 0.05);
+  gap: 3px;
+}
+.portrait.short-phone .practice .team-hints {
+  bottom: 10px;
+}
+.portrait.short-phone .drills button {
+  height: 47px;
+  font-size: 20px;
+}
+.portrait.short-phone .practice .drills {
+  bottom: 12px;
+}
+
+/* The training guide lights the next action only after the defender's guard ends. */
+.coach {
+  position: absolute;
+  top: 117px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  white-space: nowrap;
+  border: 1px solid #cd9d61;
+  box-shadow:
+    0 0 0 2px #190d0c,
+    0 5px 18px #120b17aa;
+  border-radius: 6px;
+  background: linear-gradient(#2f3142f2, #0d111ff2);
+  font-size: 17px;
+  text-shadow: var(--shadow);
+  color: #ffedbb;
+}
+.coach:hover,
+.coach-menu:hover {
+  filter: brightness(1.15);
+}
+.coach > img {
+  width: 32px;
+  height: 32px;
+}
+.coach kbd {
+  font: 14px var(--display);
+  padding: 2px 4px;
+  background: #060912a8;
+  border-radius: 3px;
+  color: #fff3d8;
+}
+.coach svg,
+.coach-menu svg {
+  width: 14px;
+}
+.coach.active {
+  padding: 8px 13px 9px;
+}
+.coach .course {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 2px;
+  min-width: 77px;
+  margin-right: 3px;
+}
+.coach .course b {
+  font-size: 19px;
+  color: #ffde93;
+}
+.coach .course em {
+  font-style: normal;
+  color: #dbd7e5;
+  font-size: 15px;
+}
+.coach .step {
+  width: 42px;
+  height: 42px;
+  border-radius: 4px;
+  position: relative;
+  background: #110b19;
+}
+.coach .step img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 4px;
+  opacity: 0.57;
+  border: 1px solid #fff5be77;
+}
+.coach .step kbd {
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+}
+.coach .step.current img {
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 12px 2px #ffb026;
+}
+.coach .step.reached img {
+  opacity: 0.51;
+}
+.coach .step.reached svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 26px;
+  height: 26px;
+  color: #97ffd1;
+  filter: drop-shadow(0 1px 2px black);
+}
+.coach .skip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 6px;
+  color: #fff2bd;
+}
+.coach.success,
+.coach.success .course em {
+  color: #87ffc9;
+  border-color: #60eea9;
+}
+.coach.failed,
+.coach.failed .course em {
+  color: #ffc0a4;
+  border-color: #ff9e6f;
+}
+.coach-menu {
+  color: #ffdc91;
+  font-size: 19px;
+  margin: 11px auto 0;
+}
+.touch .coach kbd {
+  display: none;
+}
+.portrait .coach {
+  top: 188px;
+  font-size: 23px;
+}
+.portrait .coach > img {
+  width: 46px;
+  height: 46px;
+}
+.portrait .coach .step {
+  width: 52px;
+  height: 52px;
+}
+.portrait .coach .course b,
+.portrait .coach-menu {
+  font-size: 25px;
+}
+.portrait .coach .course em {
+  font-size: 20px;
+}
+.touch .practice .attack.prompted {
+  background: #fff9c9;
+  box-shadow:
+    0 0 0 3px #fff1a4,
+    0 0 22px 5px #ffb037;
+}
+.practice .slot.prompted {
+  background: #fff5bd;
+  box-shadow:
+    0 0 0 2px #fffaec,
+    0 0 13px 4px #ffd161;
+}
+.practice .slot.prompted:before {
+  background: #553210;
+}
+.practice .slot.prompted:after {
+  inset: -23px auto auto 50%;
+  width: 22px;
+  height: 15px;
+  background: linear-gradient(#fffdd6, #ffae1a);
+  box-shadow: none;
+  transform: translateX(-50%);
+  border: 0;
+  clip-path: polygon(0 0, 50% 12%, 100% 0, 50% 100%);
+  filter: drop-shadow(0 2px 1px #191421);
+}

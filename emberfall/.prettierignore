@@ -1,0 +1,7 @@
+public/
+dist/
+build/
+src/audio/manifest.ts
+tools/**/pivots.json
+node_modules/
+test-results/

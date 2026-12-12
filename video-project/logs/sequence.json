@@ -1,0 +1,51 @@
+[
+  {
+    "name": "bridge",
+    "frames": 168,
+    "seconds": 5.6,
+    "first": 0,
+    "start": 0
+  },
+  {
+    "name": "transition",
+    "frames": 240,
+    "seconds": 8,
+    "first": 168,
+    "start": 5.6
+  },
+  {
+    "name": "lion",
+    "frames": 192,
+    "seconds": 6.4,
+    "first": 408,
+    "start": 13.6
+  },
+  {
+    "name": "mage",
+    "frames": 192,
+    "seconds": 6.4,
+    "first": 600,
+    "start": 20
+  },
+  {
+    "name": "duel",
+    "frames": 216,
+    "seconds": 7.2,
+    "first": 792,
+    "start": 26.4
+  },
+  {
+    "name": "party",
+    "frames": 144,
+    "seconds": 4.8,
+    "first": 1008,
+    "start": 33.6
+  },
+  {
+    "name": "dragon",
+    "frames": 336,
+    "seconds": 11.2,
+    "first": 1152,
+    "start": 38.4
+  }
+]

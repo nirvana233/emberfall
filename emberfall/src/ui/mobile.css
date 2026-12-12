@@ -1,0 +1,1179 @@
+/* Touch controls use the same hold/release state as keyboard and mouse. */
+.touch .move-help,
+.touch .basic kbd,
+.touch .hotbar kbd,
+.touch .exit-guide kbd,
+.touch .pop-tip {
+  display: none;
+}
+.touch .stick {
+  display: block;
+  width: 193px;
+  height: 193px;
+  position: absolute;
+  left: max(44px, env(safe-area-inset-left));
+  bottom: max(31px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle, #172034aa 24%, #131a27a1 45%, #26374a99 67%, #070e19af 69%);
+  border: 3px solid #efcf899c;
+  outline: 2px solid #1717288c;
+  box-shadow:
+    0 3px 9px #0005,
+    inset 0 0 0 5px #1518276b;
+  border-radius: 50%;
+  opacity: 0.9;
+}
+.stick i {
+  position: absolute;
+  inset: 0;
+  padding: 4% 0;
+  color: #f0dbaeb0;
+  font-size: 24px;
+  text-align: center;
+}
+.stick i:nth-child(2) {
+  transform: rotate(90deg);
+}
+.stick i:nth-child(3) {
+  transform: rotate(180deg);
+}
+.stick i:nth-child(4) {
+  transform: rotate(270deg);
+}
+.stick div {
+  position: absolute;
+  left: calc(50% + var(--sx, 0%));
+  top: calc(50% + var(--sy, 0%));
+  width: 45%;
+  height: 45%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 29%, #768293, #43516a 42%, #212e41 75%);
+  border: 3px solid #e6c48b;
+  outline: 3px solid #121624;
+  box-shadow:
+    0 6px 7px #04040c91,
+    inset 0 0 0 5px #9eabcd27;
+}
+.touch .control-legend {
+  right: max(29px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: block;
+  width: 257px;
+  height: 230px;
+  position: absolute;
+  pointer-events: none;
+}
+.touch .basic {
+  display: block;
+  position: absolute;
+  background: var(--rim);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #120e16,
+    0 4px 7px #0006;
+  width: 96px;
+  height: 96px;
+}
+.touch .basic.attack {
+  width: 128px;
+  height: 128px;
+  right: 0;
+  bottom: 0;
+}
+.touch .basic.jump {
+  top: 1px;
+  right: 49px;
+}
+.touch .basic.dash {
+  bottom: 14px;
+  left: 3px;
+}
+.touch .basic-image {
+  display: block;
+  position: absolute;
+  inset: 4px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #1a1830;
+  border: 4px solid #191521;
+}
+.touch .basic-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.touch .basic > span:last-child {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  font-size: 19px;
+  letter-spacing: 2px;
+  text-shadow: var(--shadow);
+}
+.touch .basic.pressed {
+  transform: translateY(3px);
+  filter: brightness(1.36);
+}
+.touch .utilities {
+  left: 27px;
+  top: 140px;
+  bottom: auto;
+  gap: 9px;
+}
+.touch .shortcut img {
+  width: 48px;
+  height: 48px;
+}
+.touch .shortcut {
+  font-size: 16px;
+}
+.touch .hotbar {
+  bottom: 20px;
+  padding: 8px 14px;
+}
+.touch .hotbar .slot {
+  width: 80px;
+  height: 80px;
+}
+.touch .hotbar .rage-cap {
+  left: 4px;
+}
+.touch .slot .stock {
+  font-size: 21px;
+}
+.touch .hud .loot-feed {
+  bottom: 270px;
+}
+.touch .area {
+  padding-top: 15px;
+}
+.touch .basic .cool-cover {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.touch .control-legend .keyboard-help,
+.touch .rail-side {
+  display: none;
+}
+.touch .actions {
+  right: max(26px, env(safe-area-inset-right));
+}
+.touch .status,
+.touch .utilities {
+  left: max(26px, env(safe-area-inset-left));
+}
+.touch .cool-text {
+  font-size: 24px;
+}
+.touch .exit-guide {
+  padding: 13px 25px;
+}
+/* Portrait uses a second, thumb-sized controller surface under the field. */
+.portrait #hud:before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: var(--uiH) 0 0;
+  background:
+    linear-gradient(#0c131df7, #182130ed 35%, #101521f5),
+    var(--scenic) center bottom/cover;
+  box-shadow:
+    0 -36px 40px #0b111df5,
+    inset 0 -4px 0 #986735;
+}
+.portrait .shade-top {
+  height: 265px;
+  background: linear-gradient(180deg, #0a0e1b9c, transparent);
+}
+.portrait .actions {
+  gap: 14px;
+  top: 25px;
+}
+.portrait .mini {
+  width: 62px;
+  height: 62px;
+  font-size: 27px;
+}
+.portrait .coin-counter {
+  font-size: 24px;
+  height: 48px;
+}
+.portrait .status {
+  transform: scale(1.06);
+  transform-origin: top left;
+}
+.portrait .area {
+  top: 123px;
+  width: 396px;
+  gap: 13px;
+}
+.portrait .area:before {
+  background: radial-gradient(ellipse, #0f1930a3 5%, #18274175 46%, transparent 73%);
+}
+.portrait .location b {
+  font-size: 45px;
+}
+.portrait .mission {
+  top: 107px;
+  font-size: 21px;
+  padding-left: 36px;
+  right: 24px;
+  height: 45px;
+}
+.portrait .mission strong {
+  font-size: 20px;
+}
+.portrait .hotbar {
+  top: calc(var(--uiH) - 42px);
+  bottom: auto;
+  width: max-content;
+}
+.portrait .hotbar .slot {
+  height: 89px;
+  width: 89px;
+}
+.portrait .stick {
+  top: calc(var(--uiH) + var(--bottomH) * 0.475 - 153px);
+  left: 45px;
+  bottom: auto;
+  width: 306px;
+  height: 306px;
+}
+.portrait .stick i {
+  font-size: 36px;
+}
+.portrait .control-legend {
+  top: calc(var(--uiH) + var(--bottomH) * 0.475 - 173px);
+  bottom: auto;
+  width: 415px;
+  height: 358px;
+  right: 37px;
+}
+.portrait .basic {
+  width: 156px;
+  height: 156px;
+}
+.portrait .basic.attack {
+  width: 205px;
+  height: 205px;
+}
+.portrait .basic.jump {
+  right: 110px;
+  top: -15px;
+}
+.portrait .basic.dash {
+  left: 9px;
+  bottom: 29px;
+}
+.portrait .basic > span:last-child {
+  font-size: 26px;
+  bottom: 11px;
+}
+.portrait .utilities {
+  position: absolute;
+  top: auto;
+  left: 7%;
+  width: 86%;
+  justify-content: space-around;
+  gap: 0;
+  bottom: max(env(safe-area-inset-bottom), calc(var(--bottomH) * 0.075));
+  height: 137px;
+  border-top: 2px solid #987b455e;
+  padding-top: 25px;
+}
+.portrait .shortcut {
+  font-size: 24px;
+  min-width: 115px;
+  gap: 6px;
+}
+.portrait .shortcut img {
+  width: 82px;
+  height: 82px;
+}
+.portrait .dot {
+  width: 21px;
+  height: 21px;
+  right: 10px;
+}
+.portrait .boss-info {
+  top: 235px;
+  font-size: 22px;
+  width: 80%;
+}
+.portrait .foe-tag {
+  font-size: 19px;
+}
+.portrait .foe-tag span b {
+  font-size: 16px;
+}
+.portrait .foe-tag.compact span {
+  display: none;
+}
+.portrait #fight-combo {
+  top: 34%;
+  right: 42px;
+}
+.portrait .loot-feed {
+  bottom: var(--bottomH);
+}
+.portrait .loot-feed div {
+  font-size: 21px;
+  height: 44px;
+}
+.portrait .banner {
+  top: 25%;
+}
+.portrait .exit-guide {
+  font-size: 24px;
+}
+.portrait .npc-tag {
+  font-size: 23px;
+  gap: 5px;
+}
+.portrait .art-cutin {
+  width: 100%;
+  height: 17%;
+  top: 20%;
+  padding-left: 8%;
+}
+.portrait .float {
+  font-size: 48px;
+}
+.portrait .float.critical {
+  font-size: 59px;
+}
+.portrait .hotbar .slot .stock {
+  font-size: 27px;
+}
+.portrait .hotbar .cool-text {
+  font-size: 28px;
+}
+.portrait.short-phone .utilities {
+  bottom: 12px;
+  width: 55%;
+  left: 22.5%;
+  height: 94px;
+  padding-top: 7px;
+}
+.portrait.short-phone .shortcut img {
+  width: 55px;
+  height: 55px;
+}
+.portrait.short-phone .shortcut {
+  font-size: 18px;
+  min-width: 78px;
+}
+.portrait.short-phone .control-legend {
+  transform: scale(0.68);
+}
+.portrait.short-phone .stick {
+  transform: scale(0.69);
+}
+@media (max-aspect-ratio: 1/1) and (min-aspect-ratio: 10/13) {
+  .portrait .hotbar {
+    top: calc(var(--uiH) - 105px);
+  }
+}
+/* The journal switches to a stacked layout on narrow screens. */
+.portrait .window:not(.panel-pause) {
+  width: 763px;
+  height: 1076px;
+  font-size: 23px;
+}
+.portrait .window header {
+  height: 118px;
+}
+.portrait .panel-tab {
+  flex-direction: column;
+  min-width: 94px;
+  height: 105px;
+  font-size: 22px;
+  padding: 5px;
+  gap: 4px;
+}
+.portrait .panel-tab img {
+  width: 50px;
+  height: 50px;
+}
+.portrait .tabstrip {
+  gap: 5px;
+}
+.portrait .funds {
+  font-size: 21px;
+  margin-right: 12px;
+  padding: 8px 12px;
+}
+.portrait .x-mark {
+  width: 57px;
+  height: 57px;
+  font-size: 23px;
+}
+.portrait .panel-content {
+  padding: 15px 10px;
+}
+.portrait .push {
+  height: 68px;
+  font-size: 24px;
+}
+.portrait .gold-token {
+  font-size: 20px;
+}
+.portrait .inv-top {
+  font-size: 25px;
+  height: 48px;
+}
+.portrait .inv-top span {
+  font-size: 18px;
+}
+.portrait .inv-top b {
+  font-size: 24px;
+}
+.portrait .subhead:not(.quest-poster .subhead) {
+  font-size: 40px;
+}
+.portrait .window:not(.large) .x-mark {
+  top: 25px;
+  right: 18px;
+}
+.portrait .minor-link {
+  font-size: 21px;
+  padding: 10px;
+}
+.portrait .equipment-view {
+  grid-template-columns: 1fr 1.1fr;
+  grid-template-rows: minmax(0, 1.22fr) minmax(0, 1fr);
+}
+.portrait .char-title {
+  font-size: 24px;
+}
+.portrait .char-title span:last-child,
+.portrait .stat-matrix div,
+.portrait .stat-matrix div b {
+  font-size: 17px;
+}
+.portrait .doll .gear-cell {
+  width: 57px;
+  height: 57px;
+}
+.portrait .doll .gear-cell > span {
+  font-size: 17px;
+}
+.portrait .inv-note {
+  font-size: 17px;
+}
+.portrait .gear-detail {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 44px 130px 73px 1fr;
+  column-gap: 21px;
+  row-gap: 5px;
+}
+.portrait .gear-detail .inv-top {
+  grid-column: 1/-1;
+  height: auto;
+}
+.portrait .gear-detail .rule {
+  display: none;
+}
+.portrait .gear-detail .item-banner img {
+  width: 91px;
+  height: 91px;
+}
+.portrait .gear-detail .item-banner {
+  font-size: 20px;
+}
+.portrait .gear-detail .item-banner h3 {
+  font-size: 25px;
+}
+.portrait .bonus-list {
+  margin: 0;
+  justify-content: center;
+  padding-right: 13px;
+}
+.portrait .bonus-list div,
+.portrait .bonus-list b {
+  font-size: 21px;
+}
+.portrait .bonus-list small {
+  font-size: 19px;
+}
+.portrait .forge-preview {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  padding: 12px 21px;
+  gap: 38px;
+}
+.portrait .forge-preview span {
+  font-size: 19px;
+}
+.portrait .forge-preview b {
+  font-size: 20px;
+  margin: 0;
+}
+.portrait .gear-buttons {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 15px;
+}
+.portrait .gear-buttons .push {
+  flex: 1;
+}
+.portrait .gear-buttons > div {
+  flex: 1.38;
+}
+.portrait .gear-buttons .sell {
+  font-size: 19px;
+}
+.portrait .skill-select {
+  display: grid;
+  grid-template-columns: 66px 1fr;
+  align-items: center;
+  gap: 22px;
+  padding: 10px 13px;
+}
+.portrait .skill-select img {
+  width: 68px;
+  height: 68px;
+}
+.portrait .skill-select > span {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  font-size: 18px;
+}
+.portrait .skill-select .tag,
+.portrait .skill-select kbd {
+  display: none;
+}
+.portrait .skill-select b {
+  font-size: 25px;
+}
+.portrait .skill-select .ticks {
+  margin-top: 10px;
+}
+.portrait .ticks > * {
+  width: 25px;
+}
+.portrait .skills-view {
+  grid-template-columns: 1fr;
+  grid-template-rows: 418px 1fr;
+}
+.portrait .skills-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 48px repeat(3, 1fr);
+  gap: 10px;
+}
+.portrait .skills-list .inv-top {
+  grid-column: 1/-1;
+}
+.portrait .skill-detail {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  grid-template-rows: 118px 170px 1fr;
+  gap: 5px 17px;
+  padding: 15px;
+}
+.portrait .skill-detail .item-banner {
+  gap: 15px;
+  padding: 10px;
+}
+.portrait .skill-detail .item-banner img {
+  width: 91px;
+  height: 91px;
+}
+.portrait .skill-detail p {
+  font-size: 20px;
+  margin: 0;
+  align-self: center;
+}
+.portrait .specs {
+  grid-column: 1/-1;
+}
+.portrait .specs div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 21px;
+}
+.portrait .specs span {
+  font-size: 20px;
+}
+.portrait .specs b {
+  font-size: 21px;
+}
+.portrait .skill-learn {
+  grid-column: 1/-1;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr;
+  margin: 8px 0 0;
+}
+.portrait .skill-learn > div {
+  font-size: 20px;
+}
+.portrait .skill-learn .push {
+  grid-area: 1/2/3/3;
+}
+.portrait .window.panel-map {
+  height: 858px;
+}
+.portrait .route-options {
+  padding: 0;
+}
+.portrait .route-options > span {
+  font-size: 18px;
+}
+.portrait .modes button {
+  height: 51px;
+  font-size: 21px;
+}
+.portrait .point b {
+  font-size: 20px;
+}
+.portrait .point span {
+  width: 53px;
+  height: 53px;
+}
+.portrait .world-map {
+  max-height: 385px;
+}
+.portrait .atlas-view {
+  gap: 23px;
+}
+.portrait .destination {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  padding: 0 8px 10px;
+}
+.portrait .destination h3 {
+  font-size: 26px;
+  line-height: 1.5;
+}
+.portrait .destination .tag,
+.portrait .destination p {
+  font-size: 21px;
+}
+.portrait .map-buttons {
+  justify-content: flex-end;
+  gap: 15px;
+}
+.portrait .map-buttons .push {
+  min-width: 220px;
+}
+.portrait .quest-view,
+.portrait .shop-view {
+  grid-template-columns: 1fr;
+  grid-template-rows: 201px minmax(0, 1fr);
+}
+.portrait .quest-poster,
+.portrait .vendor {
+  display: grid;
+  text-align: left;
+  grid-template-columns: 160px 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  grid-auto-flow: row;
+  padding: 14px 18px;
+  gap: 14px;
+}
+.portrait .quest-poster .subhead,
+.portrait .quest-poster .rule,
+.portrait .quest-poster p {
+  display: none;
+}
+.portrait .quest-poster img,
+.portrait .merchant-pose {
+  grid-area: 1/1/3/2;
+}
+.portrait .quest-poster > div:not(.rule, .subhead) {
+  font-size: 20px;
+  align-items: center;
+  padding: 0 4px;
+}
+.portrait .quest-poster b {
+  font-size: 21px;
+}
+.portrait .task {
+  padding: 11px;
+  gap: 11px;
+  grid-template-columns: 66px 1fr 56px 100px 112px;
+}
+.portrait .task > img {
+  width: 64px;
+}
+.portrait .task small {
+  font-size: 18px;
+}
+.portrait .task em {
+  font-size: 18px;
+}
+.portrait .task .push {
+  font-size: 21px;
+}
+.portrait .vendor {
+  grid-template-columns: 193px 1fr;
+  background-position: 0 0;
+  background-size: cover;
+  background-image: linear-gradient(90deg, #040a17aa, #101724ea 33%, #111b28), url('/art/places/haven.webp');
+}
+.portrait .merchant-pose {
+  height: 199px;
+  width: 199px;
+  margin: -16px -7px;
+}
+.portrait .vendor > div:last-child {
+  display: none;
+}
+.portrait .vendor .subhead {
+  justify-content: flex-start;
+}
+.portrait .vendor p {
+  font-size: 20px;
+}
+.portrait .shop-tabs button {
+  height: 62px;
+}
+.portrait .goods .stock-top,
+.portrait .goods p {
+  font-size: 20px;
+}
+.portrait .goods img:not(.gold-token img) {
+  width: 88px;
+  height: 88px;
+}
+.portrait .goods.medicine img:not(.gold-token img) {
+  width: 155px;
+  height: 155px;
+}
+.portrait .goods h3 {
+  font-size: 25px;
+}
+.portrait .window.panel-pause {
+  width: 656px;
+}
+.portrait .pause-page {
+  padding: 27px 21px;
+}
+.portrait .pause-choices {
+  gap: 18px;
+  margin-top: 20px;
+}
+.portrait .pause-page .subhead {
+  font-size: 53px;
+  margin: 8px 0 24px;
+}
+.portrait .pause-page p {
+  font-size: 20px;
+}
+.portrait .pause-still {
+  height: 191px;
+  font-size: 21px;
+}
+.portrait .pause-still h3 {
+  font-size: 49px;
+}
+.portrait .pause-main .push {
+  height: 76px;
+  font-size: 29px;
+}
+.portrait .settings-view,
+.portrait .help-view {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr 68px;
+  gap: 15px;
+}
+.portrait .settings-view .inset {
+  padding: 22px 35px;
+  display: grid;
+  align-items: center;
+}
+.portrait .volume-label {
+  margin: 5px 0;
+  grid-template-columns: 140px 1fr 86px;
+  align-items: center;
+  font-size: 24px;
+}
+.portrait .volume-label input {
+  grid-column: 2;
+  grid-row: 1;
+}
+.portrait .volume-label output {
+  grid-column: 3;
+}
+.portrait .volume-label input::-webkit-slider-thumb {
+  width: 38px;
+  height: 38px;
+  margin-top: -15px;
+}
+.portrait .switch-row {
+  height: 61px;
+  font-size: 23px;
+}
+.portrait .switch-row i {
+  transform: scale(1.4);
+  margin-right: 11px;
+}
+.portrait .scheme {
+  margin: 6px 0;
+}
+.portrait .scheme button {
+  font-size: 22px;
+}
+.portrait .tips,
+.portrait .bindings {
+  padding: 14px 22px;
+}
+.portrait .tips {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+.portrait .tips .inv-top {
+  display: none;
+}
+.portrait .tips h3,
+.portrait .tips p {
+  font-size: 20px;
+  line-height: 1.48;
+}
+.portrait .tips h3 {
+  margin: 2px 0;
+}
+.portrait .bindings > div:not(.inv-top) {
+  font-size: 20px;
+  height: 36px;
+}
+.portrait .window kbd {
+  font-size: 17px;
+}
+.portrait .verify {
+  width: 645px;
+}
+.portrait .verify p {
+  font-size: 25px;
+}
+.portrait .settlement {
+  grid-template-columns: 1fr;
+  grid-template-rows: 393px 1fr;
+}
+.portrait .poster:before {
+  background-size: cover;
+  background-position: top center;
+}
+.portrait .poster > img {
+  height: 108%;
+}
+.portrait .rank-mark {
+  left: 24%;
+  bottom: 34px;
+}
+.portrait .results .subhead {
+  font-size: 52px !important;
+}
+.portrait .results p {
+  font-size: 23px;
+}
+.portrait .results {
+  padding: 8px 24px;
+}
+.portrait .route-options .chapters {
+  gap: 11px;
+}
+.portrait .chapters button {
+  font-size: 23px;
+}
+.portrait .chapters svg {
+  width: 17px;
+}
+.portrait .route-options > span {
+  display: none;
+}
+.portrait .modes button {
+  min-width: 111px;
+}
+.portrait .swap {
+  font-size: 21px;
+}
+.portrait .hero-select > p {
+  font-size: 21px;
+}
+.portrait .hero-choice {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  grid-template-rows: minmax(0, 1fr) 44px;
+  padding: 5px 17px 8px;
+  gap: 1px 12px;
+}
+.portrait .hall {
+  grid-row: 1/-1;
+}
+.portrait .hall img {
+  max-height: 100%;
+  max-width: 100%;
+}
+.portrait .hero-choice:before {
+  background-size: auto 100%;
+  background-image: linear-gradient(90deg, transparent, #111a27e3 44%, #0d1523), url('/art/places/dusk.webp');
+}
+.portrait .hero-choice.frost:before {
+  background-image:
+    linear-gradient(90deg, transparent, #111a27e3 44%, #0d1523), url('/art/places/harbor.webp');
+}
+.portrait .hero-intro {
+  background: transparent;
+}
+.portrait .bag-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.portrait .utilities {
+  width: 91%;
+  left: 4.5%;
+}
+.portrait .shortcut {
+  min-width: 98px;
+}
+.portrait.short-phone .utilities {
+  width: 80%;
+  left: 10%;
+  bottom: 6px;
+}
+.portrait.short-phone .hotbar {
+  top: calc(var(--uiH) - 90px);
+}
+.portrait.short-phone .stick {
+  top: calc(var(--uiH) + var(--bottomH) * 0.42 - 153px);
+}
+.portrait.short-phone .control-legend {
+  top: calc(var(--uiH) + var(--bottomH) * 0.42 - 173px);
+}
+@media (max-aspect-ratio: 11/10) and (min-aspect-ratio: 8/9) {
+  .portrait.short-phone .stick {
+    transform: scale(0.61);
+  }
+  .portrait.short-phone .control-legend {
+    transform: scale(0.58);
+  }
+  .portrait.short-phone .utilities {
+    height: 82px;
+  }
+}
+.portrait .trial-lobby {
+  grid-template-rows: 243px 1fr 60px;
+}
+.portrait .trial-hero > img {
+  height: 153%;
+  top: -4%;
+}
+.portrait .trial-hero > .left {
+  left: -97px;
+}
+.portrait .trial-hero > .right {
+  right: -97px;
+}
+.portrait .trial-title {
+  font-size: 20px;
+}
+.portrait .trial-title p,
+.portrait .trial-lobby > p {
+  font-size: 19px;
+  line-height: 1.5;
+}
+.portrait .trial-methods {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.portrait .trial-methods h3 {
+  font-size: 28px;
+}
+.portrait .trial-methods p,
+.portrait .trial-help .bindings p {
+  font-size: 21px;
+}
+.portrait .pair-keys {
+  font-size: 20px;
+}
+.portrait .trial-methods .invite b {
+  font-size: 43px;
+}
+.portrait .join-code input {
+  width: 244px;
+  height: 68px;
+  font-size: 32px;
+}
+.portrait .join-code input::placeholder {
+  font-size: 23px;
+}
+.portrait .paired .poster img:first-child {
+  left: 14%;
+  height: 96%;
+}
+.portrait .paired .poster img:nth-child(2) {
+  height: 104%;
+  right: 15%;
+}
+.touch:not(.portrait) .team-hints {
+  display: none;
+}
+.portrait .ally-info {
+  top: 145px;
+  left: 24px;
+  transform: scale(0.93);
+  transform-origin: top left;
+}
+.portrait .team .boss-info {
+  top: 249px;
+}
+.portrait .team .mission {
+  top: 146px;
+  font-size: 18px;
+  padding-left: 28px;
+}
+.portrait .team .mission .mission-icon {
+  display: none;
+}
+.portrait .team .mission strong {
+  font-size: 18px;
+}
+.portrait #trial-message {
+  top: 31%;
+}
+.portrait .team-tag {
+  font-size: 22px;
+}
+.portrait .team-hints {
+  bottom: calc(var(--bottomH) * 0.065);
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  white-space: nowrap;
+}
+.portrait .team-hints > b {
+  font-size: 26px;
+}
+.portrait .team-hints > span {
+  font-size: 21px;
+}
+.portrait.short-phone .team-hints {
+  bottom: 9px;
+}
+.portrait.short-phone .team-hints > b {
+  font-size: 19px;
+}
+.portrait.short-phone .team-hints > span {
+  font-size: 15px;
+}
+.portrait .hero-select {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(4, minmax(0, 1fr)) auto;
+  gap: 9px;
+}
+.portrait .hero-choice.astral:before {
+  background-image:
+    linear-gradient(90deg, transparent, #111a27e3 44%, #0d1523), url('/art/places/zenith.webp');
+}
+.portrait .save-alert {
+  font-size: 20px;
+}
+.portrait .hero-intro {
+  padding: 0;
+  min-height: 0;
+}
+.portrait .hero-intro h3 {
+  font-size: 35px;
+  line-height: 1.1;
+}
+.portrait .hero-intro h3 small {
+  font-size: 22px;
+}
+.portrait .hero-intro p {
+  font-size: 20px;
+  line-height: 1.27;
+  min-height: 51px;
+  margin: 3px 0;
+}
+.portrait .hero-choice .push {
+  height: 44px;
+  font-size: 21px;
+}
+.portrait .hero-choice.thunder:before {
+  background-image:
+    linear-gradient(90deg, transparent, #111a27e3 44%, #0d1523), url('/art/places/ruins.webp');
+}
+.portrait .ability-preview {
+  margin: 4px 0;
+  gap: 10px;
+}
+.portrait .ability-preview img {
+  width: 35px;
+  height: 35px;
+}
+.portrait .trial-role {
+  font-size: 20px;
+  right: 9px;
+  bottom: 5px;
+}
+.portrait .host-role {
+  left: 9px;
+  right: auto;
+}
+.portrait .charges {
+  top: 121px;
+  font-size: 16px;
+}
+.portrait .thunder .ally-info {
+  top: 151px;
+}
+.portrait .settings-view footer {
+  gap: 10px;
+}
+.portrait .settings-view footer .push {
+  font-size: 21px;
+  min-width: 0;
+  padding: 0 8px;
+}
+.portrait .trial-methods > .inset {
+  gap: 7px;
+  padding: 12px 18px 15px;
+}
+.portrait .trial-lobby {
+  gap: 10px;
+}
+
+@media (max-aspect-ratio: 3/5) {
+  .portrait .window.panel-heroes {
+    height: 1312px;
+  }
+  .portrait .hero-choice {
+    grid-template-columns: 31% 1fr;
+    grid-template-rows: minmax(0, 1fr) 57px;
+    padding: 9px 15px 10px;
+    gap: 3px 13px;
+  }
+  .portrait .hero-choice .push {
+    height: 57px;
+    font-size: 24px;
+  }
+  .portrait .hero-intro h3 {
+    font-size: 42px;
+  }
+  .portrait .hero-intro p {
+    font-size: 23px;
+    line-height: 1.3;
+    margin-top: 9px;
+    text-wrap: pretty;
+  }
+  .portrait .ability-preview {
+    margin-top: 8px;
+  }
+  .portrait .ability-preview img {
+    width: 40px;
+    height: 40px;
+  }
+}

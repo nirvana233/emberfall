@@ -1,0 +1,46 @@
+{
+  "name": "emberfall",
+  "version": "1.0.0",
+  "description": "烬刃 · 苍穹遗迹 | Original side-scrolling action RPG",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000 --strictPort",
+    "build": "tsc --noEmit && vite build && esbuild server/start.ts --bundle --platform=node --format=esm --target=node20 --external:ws --outfile=build/server.mjs",
+    "preview": "vite preview --host 0.0.0.0 --port 3000 --strictPort",
+    "test": "tsx --test tests/*.test.ts",
+    "start": "node build/server.mjs",
+    "offline": "node tools/offline.mjs",
+    "check:party": "node tools/check-party.mjs",
+    "check:offline": "node tools/check-offline.mjs",
+    "check:adventure": "node tools/check-adventure.mjs",
+    "check:gamepad": "node tools/check-gamepad.mjs",
+    "check:tower": "tsx tools/check-tower.ts",
+    "bundle:server": "esbuild server/start.ts --bundle --platform=node --format=cjs --target=node20 --external:bufferutil --external:utf-8-validate --outfile=build/party.cjs",
+    "check:touch": "node tools/check-touch.mjs",
+    "check:audio": "node tools/audio/browser.mjs",
+    "check:duel": "node tools/check-duel.mjs",
+    "art": "node tools/rebuild-art.mjs",
+    "check:tabs": "node tools/check-tabs.mjs",
+    "notices": "node tools/notices.mjs",
+    "check:heroes": "node tools/check-heroes.mjs"
+  },
+  "dependencies": {
+    "phaser": "^3.90.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.25.12",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.2",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

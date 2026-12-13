@@ -130,6 +130,10 @@ async function checkStick(rotated) {
   const right = rotated ? { ...stick, y: stick.y + 27 } : { ...stick, x: stick.x + 27 }
   const down = rotated ? { ...stick, x: stick.x - 27 } : { ...stick, y: stick.y + 27 }
   const axis = (name) => p.locator('.stick').evaluate((el, key) => el.style.getPropertyValue(key), name)
+  await send('touchStart', right)
+  assert.deepEqual(await point('.stick', 1), right, 'A press inside the original ring also recenters it')
+  assert.equal(parseFloat(await axis('--sx')), 0)
+  await send('touchEnd')
   await send('touchStart', stick)
   await send('touchMove', down)
   assert.ok(parseFloat(await axis('--sy')) > 5)
@@ -143,7 +147,8 @@ async function checkStick(rotated) {
   const swipe = (distance) => ({ ...stick, [horizontal]: stick[horizontal] + distance })
   await send('touchMove', swipe(135), attack)
   const shift = (await point('.stick', 1))[horizontal] - stick[horizontal]
-  assert.ok(shift > 0 && shift < 70, 'Base should follow within the left control area')
+  const radius = (await p.locator('.stick').boundingBox()).width / 2
+  assert.ok(Math.abs(shift + radius - 135) < 1, 'Base should follow after the thumb crosses the rim')
   assert.ok(await p.locator('#key-attack.pressed').count())
   await snap(rotated ? 'rotated-multitouch' : 'multitouch')
   await send('touchMove', swipe(55), attack)
@@ -152,11 +157,32 @@ async function checkStick(rotated) {
   await p.waitForSelector('#key-attack.pressed', { state: 'hidden' })
   assert.equal(await axis('--sx'), '')
   assert.deepEqual(await point('.stick', 1), stick)
-  await send('touchStart', swipe(70))
-  assert.ok(parseFloat(await axis('--sx')) > 0, 'A touch just outside the base should engage the stick')
+  const at = (x, y) => (rotated ? { x: 390 - y, y: x, id: 1 } : { x, y, id: 1 })
+  const start = at(315, 195)
+  await send('touchStart', start)
+  assert.deepEqual(await point('.stick', 1), start, 'A distant press becomes the center')
+  assert.equal(parseFloat(await axis('--sx')), 0)
+  assert.equal(parseFloat(await axis('--sy')), 0)
+  await snap(rotated ? 'rotated-floating' : 'floating')
+  await send('touchMove', at(520, 195))
+  assert.ok(parseFloat(await axis('--sx')) > 20, 'The stick keeps control outside the initial zone')
+  assert.ok((await point('.stick', 1))[horizontal] <= Math.ceil(844 * 0.4))
+  await send('touchMove', at(430, 195))
+  assert.ok(parseFloat(await axis('--sx')) < 0, 'Direction can reverse outside the initial zone')
   await send('touchCancel')
   assert.equal(await axis('--sx'), '')
   assert.deepEqual(await point('.stick', 1), stick)
+  const potion = await point('#key-hp', 2)
+  const beside = { ...potion, id: 1, [horizontal]: potion[horizontal] - 36 }
+  await send('touchStart', beside)
+  await send('touchStart', beside, potion)
+  await send('touchEnd', potion)
+  await p.getByText('生命值已满', { exact: true }).waitFor()
+  assert.deepEqual(await point('.stick', 1), beside, 'A second finger can tap a potion over the base')
+  await send('touchEnd')
+  await send('touchStart', potion)
+  assert.equal(await axis('--sx'), '', 'Potion buttons take priority over the stick')
+  await send('touchEnd')
 }
 try {
   await p.goto(base, { waitUntil: 'domcontentloaded' })
@@ -202,6 +228,10 @@ try {
   await loaded()
   // Tap the smith on the rotated canvas, below the floating label in game coordinates.
   const smith = await point('.npc-tag[data-action="forge"]', 1)
+  await send('touchStart', { ...smith, x: smith.x - 50 })
+  await send('touchMove', { ...smith, x: smith.x - 50, y: smith.y + 32 })
+  await send('touchEnd')
+  assert.equal(await p.locator('.panel-forge').count(), 0, 'Dragging from the smith should move')
   await p.touchscreen.tap(smith.x - 50, smith.y)
   await p.waitForSelector('.panel-forge')
   await act('close')
@@ -254,7 +284,7 @@ try {
   assert.equal(await loot.locator('div').count(), 0)
   assert.deepEqual(errors, [])
   console.log(
-    'Loading bar, fullscreen, six layouts, fan skills, following stick, multitouch, rotation, tower, town and loot passed.',
+    'Loading bar, fullscreen, six layouts, fan skills, floating stick, multitouch, rotation, tower, town and loot passed.',
   )
 } catch (e) {
   console.error(errors)

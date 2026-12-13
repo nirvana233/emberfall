@@ -187,6 +187,10 @@
   --actions-bottom: max(24px, var(--hud-bottom));
   --actions-height: calc(var(--arc-size) + var(--actions-bottom));
 }
+/* Keep HUD buttons tappable when the moving base slides underneath them. */
+#app.phone .stick {
+  z-index: -1;
+}
 #app.phone .hotbar {
   display: contents;
 }

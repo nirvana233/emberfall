@@ -159,28 +159,46 @@ export const quickCommands: Bind[] = [
 ]
 export type Point = { x: number; y: number }
 
-// Keep the touch origin independent of the rendered base. A long swipe can then
-// reverse without dragging all the way back to the starting point.
-function phoneStick(element: HTMLElement, box: DOMRect) {
-  const size = element.offsetWidth
-  const { left, bottom } = getComputedStyle(element)
-  // Stop before the potion buttons in the adjacent HUD region.
-  const maxRight = Math.max(0, 334 - parseFloat(left) - size)
-  let cx = 0.5,
-    cy = 0.5
-  return (e: PointerEvent) => {
+// Work in the HUD's unzoomed, landscape coordinates, even on a rotated phone.
+function phoneStick(element: HTMLElement, start: PointerEvent) {
+  const hud = element.parentElement!
+  const box = hud.getBoundingClientRect()
+  const width = hud.clientWidth,
+    height = hud.clientHeight
+  const point = (e: PointerEvent) => {
     const p = relativePoint(box, e.clientX, e.clientY)
+    return { x: p.x * width, y: p.y * height }
+  }
+  const right = width * 0.4,
+    top = height * 0.4
+  let { x: cx, y: cy } = point(start)
+  if (cx > right || cy < top) return
+
+  const size = element.offsetWidth
+  const radius = size / 2
+  const homeX = element.offsetLeft + radius,
+    homeY = element.offsetTop + radius
+  // Start exactly under the thumb, even when the first touch is near an edge.
+  const left = Math.min(cx, radius),
+    bottom = Math.max(cy, height - radius)
+  const place = () => {
+    const x = clamp(cx, left, right) - homeX
+    const y = clamp(cy, top, bottom) - homeY
+    element.style.translate = `${x}px ${y}px`
+  }
+  place()
+  return (e: PointerEvent) => {
+    const p = point(e)
     const dx = p.x - cx,
       dy = p.y - cy
     const distance = Math.hypot(dx, dy)
-    if (distance > 0.5) {
-      cx += dx * (1 - 0.5 / distance)
-      cy += dy * (1 - 0.5 / distance)
-      const x = clamp((cx - 0.5) * size, -size / 2, maxRight)
-      const y = clamp((cy - 0.5) * size, -size / 2, size / 2)
-      element.style.translate = `max(${x}px, var(--hud-left) - ${left}) min(${y}px, ${bottom} - var(--hud-bottom))`
+    if (distance > radius) {
+      // Only the visible base is bounded. A swipe outside can still reverse immediately.
+      cx = p.x - (dx * radius) / distance
+      cy = p.y - (dy * radius) / distance
+      place()
     }
-    return { x: p.x - cx, y: p.y - cy }
+    return { x: (p.x - cx) / size, y: (p.y - cy) / size }
   }
 }
 
@@ -201,14 +219,15 @@ export class Controls {
   private pointers = new Map<number, Bind>()
   private pending = new Set<Bind>()
   private target?: Point & { id?: number; deadline: number }
-  private joystick?: { id: number; element: HTMLElement; follow?: (e: PointerEvent) => Point }
+  private joystick?: { id: number; element: HTMLElement; follow?: (e: PointerEvent) => Point; tap?: Point }
   private axis = { x: 0, y: 0 }
   private pointerTarget = -1
   private chase = false
   private session: Session
   private command: (key: Bind) => void
   public toWorld: (x: number, y: number) => Point = (x, y) => ({ x, y })
-  public clickGround: (point: Point, foe?: number) => boolean = () => false
+  public interactAt: (point: Point) => boolean = () => false
+  public onWalk?: (point: Point) => void
   constructor(session: Session, command: (key: Bind) => void) {
     this.session = session
     this.command = command
@@ -372,6 +391,7 @@ export class Controls {
     }
     if (!world) return
     e.preventDefault()
+    if (this.joystick?.follow && e.pointerType === 'touch') return
     const pt = this.toWorld(e.clientX, e.clientY)
     const c = this.session.combat
     const closest = c.foes
@@ -392,7 +412,8 @@ export class Controls {
       pt.y <= opponent.y - opponent.z + 28 &&
       pt.y >= opponent.y - opponent.z - 230
     const targetId = rival ? 31 : closest?.id
-    if (this.clickGround(pt, targetId)) return
+    if (this.interactAt(pt)) return
+    if (!targetId) this.onWalk?.(pt)
     this.pointerTarget = e.pointerId
     this.chase = !!targetId
     this.target = {
@@ -405,7 +426,21 @@ export class Controls {
   }
   private pointerup = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId)
-    if (this.joystick?.id === e.pointerId) this.stopStick()
+    if (this.joystick?.id === e.pointerId) {
+      const { tap } = this.joystick
+      this.stopStick()
+      if (tap && e.type === 'pointerup') this.interactAt(tap)
+    } else if (
+      this.joystick?.follow &&
+      e.type === 'pointerup' &&
+      e.pointerType === 'touch' &&
+      !e.isPrimary &&
+      e.target instanceof Element
+    ) {
+      // Secondary touches don't generate a click. Require both ends of the tap on the same potion.
+      const potion = e.target.closest<HTMLButtonElement>('.potions button')
+      if (potion?.contains(document.elementFromPoint(e.clientX, e.clientY))) potion.click()
+    }
     if (e.pointerId === this.pointerTarget) {
       if (this.target?.id) this.target.deadline = this.session.clock + 195
       this.pointerTarget = -1
@@ -418,16 +453,16 @@ export class Controls {
       target.closest<HTMLElement>('[data-stick]') ||
       (phone && world && phone.querySelector<HTMLElement>('[data-stick]'))
     if (!element) return false
-    let follow
+    let follow, tap
     if (phone) {
-      const box = element.getBoundingClientRect()
-      const pt = relativePoint(box, e.clientX, e.clientY)
-      // Extend only onto nearby canvas pixels, never other HUD controls.
-      if (world && Math.hypot(pt.x - 0.5, pt.y - 0.5) > 0.75) return false
-      follow = phoneStick(element, box)
+      follow = phoneStick(element, e)
+      if (!follow) return false
+      // A tap can still open a resident or exit. Dragging from the same spot always moves.
+      if (world && (this.session.town || this.session.phase === 'clear'))
+        tap = this.toWorld(e.clientX, e.clientY)
     }
     this.target = undefined
-    this.joystick = { id: e.pointerId, element, follow }
+    this.joystick = { id: e.pointerId, element, follow, tap }
     element.setPointerCapture(e.pointerId)
     this.drag(e)
     return true
@@ -451,6 +486,7 @@ export class Controls {
     const n = Math.max(1, Math.hypot(x, y))
     this.axis.x = Math.abs(x) < 0.16 ? 0 : x / n
     this.axis.y = Math.abs(y) < 0.16 ? 0 : y / n
+    if (this.axis.x || this.axis.y) this.joystick.tap = undefined
     elem.style.setProperty('--sx', this.axis.x * sx + '%')
     elem.style.setProperty('--sy', this.axis.y * sy + '%')
   }

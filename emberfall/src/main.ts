@@ -22,7 +22,7 @@ sound.configure(profile.settings)
 sound.prepare(profile.style)
 const session = new Session(profile, dispatch)
 const controls = new Controls(session, command)
-controls.clickGround = worldClick
+controls.interactAt = interactAt
 const hud = new Hud(session, controls, layout, command)
 controls.onGamepadChange = () => hud.labels()
 const panels = new Panels(session, controls, hud, layout, resize)
@@ -42,6 +42,7 @@ const arena = new Arena(
       window.addEventListener('touchend', onPlayTouchEnd, { passive: true })
   },
 )
+controls.onWalk = ({ x, y }) => arena.event({ type: 'walk', x, y: clamp(y, 492, 676) })
 boot(arena, layout)
 
 function resize() {
@@ -154,7 +155,7 @@ function command(key: Command) {
   )
     panels.open(key)
 }
-function worldClick(point: Point, foe?: number) {
+function interactAt(point: Point) {
   if (session.town) {
     for (const [i, r] of residents.entries())
       if (Math.abs(point.x - r.x) < 104 && point.y > r.y - 213 && point.y < r.y + 12) {
@@ -166,7 +167,6 @@ function worldClick(point: Point, foe?: number) {
     session.next()
     return true
   }
-  if (!foe) arena.event({ type: 'walk', x: point.x, y: clamp(point.y, 492, 676) })
   return false
 }
 function dispatch(e: GameEvent) {
